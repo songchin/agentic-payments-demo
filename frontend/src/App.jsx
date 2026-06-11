@@ -677,30 +677,44 @@ function App() {
 
   const currentConfig = USE_CASE_CONFIGS[activeUseCase];
 
+  const pipelineNodes = [
+    { n: 1, label: 'Credential', desc: 'DID · AP4M' },
+    { n: 2, label: 'Permission', desc: 'Mandate' },
+    { n: 3, label: 'Transact', desc: 'x.402 · Negotiate' },
+    { n: 4, label: 'Settle', desc: 'VCC · Payment' },
+  ];
+
   return (
     <div className="app-container">
-      {/* Header */}
+
+      {/* ── Header ── */}
       <header className="app-header">
         <div className="brand-section">
-          <h1>Agentic Payments Demo</h1>
-          <p>Autonomous Agentic Commerce · Cryptographic Policy Governance · Virtual Card Cockpit</p>
+          <h1>Agentic<span> Payments</span></h1>
+          <p>AP4M · x.402 · Cryptographic Policy · VCC Cockpit</p>
         </div>
-        <div className="status-badges">
-          <div className="status-badge" id="status-sandbox">
-            <span className="dot"></span>
-            Sandbox Active
-          </div>
-          <div className="status-badge ledger" id="status-ledger">
-            <span className="dot"></span>
-            VCC Issuer Online
+        <div className="header-right">
+          {isRunning && (
+            <div className="running-indicator">
+              <span className="pulse-ring" />
+              Agent Active
+            </div>
+          )}
+          <div className="status-badges">
+            <div className="status-badge" id="status-sandbox">
+              <span className="dot" />Sandbox
+            </div>
+            <div className="status-badge ledger" id="status-ledger">
+              <span className="dot" />VCC Issuer
+            </div>
           </div>
         </div>
       </header>
 
-      {/* Use Case Tabs */}
+      {/* ── Use Case Tabs ── */}
       <nav className="usecase-tabs" aria-label="Use case selector">
         {Object.values(USE_CASE_CONFIGS).map((config) => (
-          <button 
+          <button
             key={config.id}
             id={`tab-usecase-${config.id}`}
             className={`usecase-tab ${activeUseCase === config.id ? 'active' : ''}`}
@@ -713,427 +727,353 @@ function App() {
         ))}
       </nav>
 
-      {/* Active Description Alert */}
-      <div style={{ background: 'var(--primary-light)', border: '1px solid rgba(99,102,241,0.2)', padding: '0.85rem 1.25rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', color: '#3730a3', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-        <span style={{ fontSize: '1.1rem' }}>{currentConfig.icon}</span>
-        <span><strong style={{ color: 'var(--primary)' }}>Mission:</strong> {currentConfig.desc}</span>
+      {/* ── Mission Bar ── */}
+      <div className="mission-bar">
+        <span className="mission-icon">{currentConfig.icon}</span>
+        <div>
+          <span className="mission-label">Mission</span>
+          <span className="mission-text">{currentConfig.desc}</span>
+        </div>
+        {isRunning && (
+          <div className="activity-pill">
+            <span className="activity-dot" />
+            {currentActivity}
+          </div>
+        )}
       </div>
 
-      {/* Main Grid */}
-      <main className="dashboard-grid">
-        {/* Left Card: Governance & Policy Setup */}
-        <section className="glass-card" aria-labelledby="policy-setup-heading">
-          <h2 className="card-title" id="policy-setup-heading">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            </svg>
-            Cryptographic Mandate & Governance Rules
-          </h2>
-          
-          <div className="form-group">
-            <label className="form-label" htmlFor="vendor-select">Target Vendor / API Node</label>
-            <select 
-              id="vendor-select" 
-              className="form-select"
-              value={vendorId} 
-              onChange={(e) => setVendorId(e.target.value)}
-              disabled={isRunning}
-            >
-              {currentConfig.vendors.map(v => (
-                <option key={v.id} value={v.id}>{v.name}</option>
-              ))}
-            </select>
-          </div>
+      {/* ── 3-Column Workspace ── */}
+      <div className="workspace">
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="product-input">Product / Description</label>
-            <input 
-              id="product-input"
-              type="text" 
-              className="form-control"
-              value={productName}
-              onChange={(e) => setProductName(e.target.value)}
-              disabled={isRunning || vendorId !== 'custom_vendor'}
-            />
-          </div>
+        {/* LEFT: Policy Controls */}
+        <aside className="col-controls">
+          <div className="glass-card" style={{ height: '100%', boxSizing: 'border-box' }}>
+            <h2 className="card-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+              Policy Setup
+            </h2>
 
-          <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="budget-input">Cryptographic Budget Cap ($)</label>
-              <input 
-                id="budget-input"
-                type="number" 
-                className="form-control"
-                value={maxBudget}
-                onChange={(e) => setMaxBudget(parseFloat(e.target.value) || 0)}
-                disabled={isRunning}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="strategy-select">Negotiation Bargaining</label>
-              <select 
-                id="strategy-select"
-                className="form-select"
-                value={strategy}
-                onChange={(e) => setStrategy(e.target.value)}
-                disabled={isRunning}
-              >
-                <option value="aggressive">Aggressive (Push to Min Price)</option>
-                <option value="moderate">Moderate (Standard Volume Discount)</option>
-                <option value="passive">Fixed / Passive (Accept Ask Price)</option>
+              <label className="form-label" htmlFor="vendor-select">Vendor / API Node</label>
+              <select id="vendor-select" className="form-select" value={vendorId}
+                onChange={(e) => setVendorId(e.target.value)} disabled={isRunning}>
+                {currentConfig.vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </div>
-          </div>
 
-          <div className="form-group">
-            <label className="form-label">Settlement Rail</label>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              {['USD', 'USDC'].map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setSettlementCurrency(c)}
-                  disabled={isRunning}
-                  style={{
-                    flex: 1, padding: '0.55rem', borderRadius: '7px', fontSize: '0.85rem',
-                    fontWeight: 600, cursor: isRunning ? 'not-allowed' : 'pointer',
-                    border: `1px solid ${settlementCurrency === c ? 'var(--primary)' : 'var(--border)'}`,
-                    background: settlementCurrency === c ? 'var(--primary-light)' : 'var(--bg-subtle)',
-                    color: settlementCurrency === c ? 'var(--primary)' : 'var(--text-secondary)',
-                  }}
-                >
-                  {c === 'USDC' ? '⚡ USDC on Base' : '💵 USD (Fiat)'}
-                </button>
-              ))}
+            <div className="form-group">
+              <label className="form-label" htmlFor="product-input">Product</label>
+              <input id="product-input" type="text" className="form-control" value={productName}
+                onChange={(e) => setProductName(e.target.value)}
+                disabled={isRunning || vendorId !== 'custom_vendor'} />
             </div>
-          </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="hitl-threshold-input">
-              Human-in-the-Loop Gate Threshold ($)
-            </label>
-            <input 
-              id="hitl-threshold-input"
-              type="number" 
-              className="form-control"
-              value={hitlThreshold}
-              onChange={(e) => setHitlThreshold(parseFloat(e.target.value) || 0)}
-              disabled={isRunning}
-            />
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.3rem', display: 'block' }}>
-              Requires supervisor's signature if negotiated price is above this value.
-            </span>
-          </div>
-
-          <div className="btn-row">
-            <button 
-              id="btn-deploy-agent"
-              className="btn btn-primary btn-block" 
-              onClick={() => triggerAgenticWorkflow(false)} 
-              disabled={isRunning}
-            >
-              {isRunning ? 'Agent Working Mission...' : 'Deploy Autonomous Agent'}
-            </button>
-            <button 
-              id="btn-reset-ledger"
-              className="btn btn-secondary" 
-              onClick={resetSimulation} 
-              disabled={isRunning && !showHITL}
-            >
-              Reset Sandbox
-            </button>
-          </div>
-
-          {/* Stalled Loop Action Panel */}
-          {showRetryPrompt && (
-            <div style={{ marginTop: '1.5rem', padding: '1.25rem', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '12px' }}>
-              <h4 style={{ color: '#f87171', margin: '0 0 0.5rem 0', fontFamily: 'var(--font-display)', fontSize: '0.95rem' }}>⚠️ Negotiation Stalled (10/10 Attempts)</h4>
-              <p style={{ color: '#cbd5e1', fontSize: '0.85rem', margin: '0 0 1rem 0', lineHeight: '1.4' }}>
-                The agent failed to negotiate the price down to your budget limit of <strong>${maxBudget.toFixed(2)}</strong>. The merchant's minimum price is <strong>${lastMerchantCounter.toFixed(2)}</strong>.
-              </p>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.75rem' }}>
-                <button id="btn-adjust-budget" className="btn btn-success" style={{ fontSize: '0.85rem', padding: '0.6rem 1rem' }} onClick={handleAdjustBudgetAndSettle}>
-                  Adjust Budget Cap to ${lastMerchantCounter.toFixed(2)} & Settle
-                </button>
-                <button id="btn-keep-trying" className="btn btn-primary" style={{ fontSize: '0.85rem', padding: '0.6rem 1rem', background: '#3b82f6' }} onClick={() => triggerAgenticWorkflow(true)}>
-                  Keep Trying (Authorize 10 More Attempts)
-                </button>
-                <button id="btn-cancel-handshake" className="btn btn-secondary" style={{ fontSize: '0.85rem', padding: '0.6rem 1rem' }} onClick={() => setShowRetryPrompt(false)}>
-                  Cancel Handshake
-                </button>
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label" htmlFor="budget-input">Budget Cap ($)</label>
+                <input id="budget-input" type="number" className="form-control" value={maxBudget}
+                  onChange={(e) => setMaxBudget(parseFloat(e.target.value) || 0)} disabled={isRunning} />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="hitl-threshold-input">HITL Gate ($)</label>
+                <input id="hitl-threshold-input" type="number" className="form-control" value={hitlThreshold}
+                  onChange={(e) => setHitlThreshold(parseFloat(e.target.value) || 0)} disabled={isRunning} />
               </div>
             </div>
-          )}
-        </section>
 
-        {/* Right Card: Ledgers, Card Issuance & ROI */}
-        <section className="glass-card" aria-labelledby="ledger-issuance-heading">
-          <h2 className="card-title" id="ledger-issuance-heading">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="5" width="20" height="14" rx="2" ry="2"/>
-              <line x1="2" y1="10" x2="22" y2="10"/>
-            </svg>
-            Card Issuance & ROI Verification
-          </h2>
+            <div className="form-group">
+              <label className="form-label" htmlFor="strategy-select">Bargaining Strategy</label>
+              <select id="strategy-select" className="form-select" value={strategy}
+                onChange={(e) => setStrategy(e.target.value)} disabled={isRunning}>
+                <option value="aggressive">Aggressive (Push to Min)</option>
+                <option value="moderate">Moderate (Volume Discount)</option>
+                <option value="passive">Passive (Accept Ask)</option>
+              </select>
+            </div>
 
+            <div className="form-group">
+              <label className="form-label">Settlement Rail</label>
+              <div className="rail-toggle">
+                {['USD', 'USDC'].map((c) => (
+                  <button key={c} className={`rail-btn ${settlementCurrency === c ? 'active' : ''}`}
+                    onClick={() => setSettlementCurrency(c)} disabled={isRunning}>
+                    {c === 'USDC' ? '⚡ USDC' : '💵 USD'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="btn-row">
+              <button id="btn-deploy-agent" className="btn btn-primary btn-block"
+                onClick={() => triggerAgenticWorkflow(false)} disabled={isRunning}>
+                {isRunning
+                  ? <><span className="btn-spinner" /> Working…</>
+                  : 'Deploy Agent'}
+              </button>
+              <button id="btn-reset-ledger" className="btn btn-secondary"
+                onClick={resetSimulation} disabled={isRunning && !showHITL}>
+                Reset
+              </button>
+            </div>
+
+            {showRetryPrompt && (
+              <div className="stall-panel">
+                <h4>⚠️ Stalled — 10/10 Attempts</h4>
+                <p>Budget <strong>${parseFloat(maxBudget).toFixed(2)}</strong> · Min <strong>${lastMerchantCounter.toFixed(2)}</strong></p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.7rem' }}>
+                  <button id="btn-adjust-budget" className="btn btn-success btn-block" style={{ fontSize: '0.8rem' }}
+                    onClick={handleAdjustBudgetAndSettle}>
+                    Accept ${lastMerchantCounter.toFixed(2)} & Settle
+                  </button>
+                  <button id="btn-keep-trying" className="btn btn-primary btn-block" style={{ fontSize: '0.8rem', background: '#3b82f6' }}
+                    onClick={() => triggerAgenticWorkflow(true)}>
+                    +10 More Attempts
+                  </button>
+                  <button id="btn-cancel-handshake" className="btn btn-secondary btn-block" style={{ fontSize: '0.8rem' }}
+                    onClick={() => setShowRetryPrompt(false)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* CENTER: Activity Feed */}
+        <main className="col-activity">
+
+          {/* Pipeline strip */}
+          <div className="glass-card pipeline-strip">
+            <div className="pipeline-flow">
+              {pipelineNodes.map(({ n, label, desc }) => (
+                <div key={n} className={`pipeline-node ${
+                  currentStep === n ? 'active' :
+                  (n < 4 ? currentStep > n : currentStep === 4) ? 'success' :
+                  currentStep === -1 ? 'error' : ''
+                }`}>
+                  <div className="node-circle">{n}</div>
+                  <div className="node-label">{label}</div>
+                  <div className="node-desc">{desc}</div>
+                </div>
+              ))}
+            </div>
+
+            {currentStep === 3 && (
+              <div className="action-info-box">
+                {activeUseCase === 'micropayment' ? (
+                  <><h4>⚡ x.402 Pay-per-Call Active</h4>
+                    <p>Agent pays inline USDC on Base per call. Each 402 challenge signed and settled.</p></>
+                ) : activeUseCase === 'iot' ? (
+                  <><h4>🔌 IoT Auto-Pay Active</h4>
+                    <p>Device threshold crossed. Fixed-rate M2M settlement under device mandate.</p></>
+                ) : (
+                  <><h4>🤖 Negotiation Active — Attempt {negotiationAttemptCount}/10</h4>
+                    <p><strong>{strategy}</strong> strategy · cap ${maxBudget} · vendor <code>{vendorId}</code></p></>
+                )}
+              </div>
+            )}
+
+            {agentCredential && (
+              <div className="did-strip">
+                <span className="did-label">DID</span>
+                <span className="did-value">{agentCredential.substring(0, 52)}…</span>
+              </div>
+            )}
+          </div>
+
+          {/* Audit Logs */}
+          <div className="glass-card feed-pane" aria-label="Audit logs">
+            <div className="panel-header">
+              <span>⚙️ Audit Logs</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                {logs.length > 0 && <span className="log-count">{logs.length}</span>}
+                <span style={{ fontSize: '0.67rem', color: '#64748b' }}>FastAPI · Visa APIs</span>
+              </div>
+            </div>
+            <div className="console-box" role="log">
+              {logs.length === 0 && (
+                <div className="console-line info">&gt; System initialised. Awaiting agent deployment…</div>
+              )}
+              {logs.map((log, idx) => (
+                <div key={idx} className={`console-line ${log.type}`}>
+                  <span className="log-time">[{log.time}]</span> &gt; {log.text}
+                </div>
+              ))}
+              <div ref={consoleEndRef} />
+            </div>
+          </div>
+
+          {/* Bargaining Dialogue */}
+          <div className="glass-card feed-pane" aria-label="Bargaining dialogue">
+            <div className="panel-header">
+              <span>💬 Bargaining Dialogue</span>
+              <span style={{ fontSize: '0.67rem', color: '#64748b' }}>Secure x.402 Tunnel</span>
+            </div>
+            <div className="chat-box" role="log">
+              {chatHistory.length === 0 && (
+                <div className="chat-placeholder">
+                  Channel offline. Deploy agent to watch negotiation in real-time.
+                </div>
+              )}
+              {chatHistory.map((chat, idx) => (
+                <div key={idx} className={`chat-bubble ${chat.sender}`}>
+                  <div className="bubble-sender">
+                    {chat.sender === 'buyer' ? '🤖 Buyer Agent' : `🏪 Vendor (${vendorId})`}
+                  </div>
+                  <div>{chat.message}</div>
+                </div>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
+          </div>
+        </main>
+
+        {/* RIGHT: State & Metrics */}
+        <aside className="col-state">
+
+          {/* Balances */}
           <div className="balances-row">
             <div className="balance-card buyer">
-              <h4>🤖 Buyer Agent Capital</h4>
+              <h4>🤖 Buyer Capital</h4>
               <p className="balance-value">${balances.buyer_agent.toFixed(2)}</p>
             </div>
             <div className="balance-card merchant">
-              <h4>🏪 Vendor Settlement Node</h4>
+              <h4>🏪 Vendor Node</h4>
               <p className="balance-value">${balances.merchant_agent.toFixed(2)}</p>
             </div>
           </div>
 
-          {/* Virtual Card Graphic */}
+          {/* VCC Card */}
           <div className="virtual-card-panel">
-            <h4 style={{ alignSelf: 'flex-start', margin: '0 0 10px 0', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b' }}>
-              Visa Issuing Virtual Debit Card:
-            </h4>
-            
+            <div className="vcc-header">
+              <span>Virtual Debit Card</span>
+              {virtualCard && (
+                <span className={`card-shield-badge ${
+                  virtualCard.status === 'ACTIVE' ? 'active' :
+                  virtualCard.status.includes('PENDING') ? 'pending' : 'frozen'
+                }`}>{virtualCard.status}</span>
+              )}
+            </div>
+
             <div className={`card-graphic ${!virtualCard ? 'inactive' : virtualCard.status.includes('FROZEN') ? 'used' : ''}`}>
               <div className="card-header-row">
                 <span className="card-brand">VISA Agentic Pay</span>
-                <span className={`card-shield-badge ${!virtualCard ? 'frozen' : virtualCard.status === 'ACTIVE' ? 'active' : virtualCard.status.includes('PENDING') ? 'pending' : 'frozen'}`}>
-                  {!virtualCard ? 'Shield Offline' : virtualCard.status}
-                </span>
+                {!virtualCard && <span className="card-shield-badge frozen">Offline</span>}
               </div>
-              <div className="card-chip"></div>
-                <div className="card-number-display">
-                  {virtualCard ? `•••• •••• •••• ${virtualCard.card_number.slice(-4)}` : '•••• •••• •••• ••••'}
-                </div>
+              <div className="card-chip" />
+              <div className="card-number-display">
+                {virtualCard ? `•••• •••• •••• ${virtualCard.card_number.slice(-4)}` : '•••• •••• •••• ••••'}
+              </div>
               <div className="card-meta-row">
                 <div>
-                  <div style={{ fontSize: '0.55rem', color: '#cbd5e1' }}>CARD HOLDER</div>
-                  <div className="card-holder-name">{virtualCard ? virtualCard.card_holder : 'Awaiting Deployment'}</div>
+                  <div style={{ fontSize: '0.48rem', color: '#cbd5e1' }}>HOLDER</div>
+                  <div className="card-holder-name">{virtualCard ? virtualCard.card_holder : 'Awaiting Deploy'}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.55rem', color: '#cbd5e1' }}>EXPIRY / CVV</div>
+                  <div style={{ fontSize: '0.48rem', color: '#cbd5e1' }}>EXPIRY / CVV</div>
                   <div>{virtualCard ? `${virtualCard.expiry} / ${virtualCard.cvv}` : 'MM/YY / ***'}</div>
                 </div>
               </div>
             </div>
 
-            <div className="card-limits-box">
-              {virtualCard ? (
-                <>
-                  <div>🔒 **Vendor Lock:** restricted to `{virtualCard.vendor_lock}`</div>
-                  <div>💳 **Card Cap:** strict limit at `$${virtualCard.limit.toFixed(2)}`</div>
-                  <div style={{ color: virtualCard.status.includes('FROZEN') ? 'var(--danger)' : 'var(--success)', fontWeight: 'bold' }}>
-                    {virtualCard.status.includes('FROZEN') ? '🔒 Secured: Card frozen instantly to prevent leakage.' : '🔓 Active: Authorized for single-use checkout.'}
-                  </div>
-                </>
-              ) : (
-                <div style={{ color: '#475569', fontStyle: 'italic', textAlign: 'center' }}>
-                  No virtual card generated. VCC will be dynamically issued at checkout.
+            {virtualCard ? (
+              <div className="card-limits-box">
+                <div>🔒 Lock: {virtualCard.vendor_lock}</div>
+                <div>💳 Cap: ${virtualCard.limit.toFixed(2)}</div>
+                <div style={{ color: virtualCard.status.includes('FROZEN') ? 'var(--danger)' : 'var(--success)', fontWeight: 600 }}>
+                  {virtualCard.status.includes('FROZEN') ? '🔒 Frozen — leakage prevented' : '🔓 Active — single-use checkout'}
                 </div>
-              )}
+              </div>
+            ) : (
+              <div className="card-limits-box" style={{ color: '#94a3b8', fontStyle: 'italic', textAlign: 'center' }}>
+                VCC issued dynamically at checkout.
+              </div>
+            )}
+          </div>
+
+          {/* ROI Metrics */}
+          <div className="roi-grid">
+            <div className="roi-metric">
+              <h5>🛡️ Compliance</h5>
+              <p className={`roi-value ${
+                complianceStatus.includes('Compliant') ? 'text-success' :
+                complianceStatus.includes('Suspended') ? 'text-warning' :
+                complianceStatus.includes('Blocked') ? 'text-danger' : ''
+              }`}>{complianceStatus}</p>
+            </div>
+            <div className="roi-metric">
+              <h5>💸 Saved</h5>
+              <p className="roi-value highlight">${roiMoneySaved.toFixed(2)}</p>
+            </div>
+            <div className="roi-metric">
+              <h5>⚡ Speed</h5>
+              <p className="roi-value">{roiTimeSaved}</p>
+            </div>
+            <div className="roi-metric">
+              <h5>🤖 Efficiency</h5>
+              <p className="roi-value">{roiEfficiency}</p>
             </div>
           </div>
 
+          {/* Protocol Bar */}
           <div className="protocol-panel">
             <ProtocolBar currentStep={protocolStep} />
           </div>
 
-          {/* ROI Metric Grid */}
-          <div className="roi-grid" style={{ marginTop: '1.5rem' }}>
-            <div className="roi-metric">
-              <h5>🛡️ Policy Audit</h5>
-              <p className={`roi-value ${complianceStatus.includes('Compliant') ? 'text-success' : complianceStatus.includes('Suspended') ? 'text-warning' : complianceStatus.includes('Blocked') ? 'text-danger' : ''}`}>
-                {complianceStatus}
-              </p>
-            </div>
-            <div className="roi-metric">
-              <h5>💸 Cash Saved</h5>
-              <p className="roi-value highlight">${roiMoneySaved.toFixed(2)}</p>
-            </div>
-            <div className="roi-metric">
-              <h5>⚡ Speed Saved</h5>
-              <p className="roi-value">{roiTimeSaved}</p>
-            </div>
-            <div className="roi-metric">
-              <h5>🤖 Efficiency Rate</h5>
-              <p className="roi-value">{roiEfficiency}</p>
-            </div>
-          </div>
-        </section>
-      </main>
+        </aside>
+      </div>
 
-      {/* Visual Pipeline Section */}
-      <section className="glass-card pipeline-section" aria-labelledby="pipeline-heading">
-        <h2 className="card-title" id="pipeline-heading">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-          </svg>
-          Active Multi-Step Pipeline Tracking
-        </h2>
-
-        <div className="pipeline-flow">
-          <div className={`pipeline-node ${currentStep === 1 ? 'active' : currentStep > 1 ? 'success' : currentStep === -1 ? 'error' : ''}`}>
-            <div className="node-circle">1</div>
-            <div className="node-label">Credential</div>
-            <div className="node-desc">Agent DID · AP4M</div>
-          </div>
-          <div className={`pipeline-node ${currentStep === 2 ? 'active' : currentStep > 2 ? 'success' : currentStep === -1 ? 'error' : ''}`}>
-            <div className="node-circle">2</div>
-            <div className="node-label">Permission</div>
-            <div className="node-desc">Mandate & spend cap</div>
-          </div>
-          <div className={`pipeline-node ${currentStep === 3 ? 'active' : currentStep > 3 ? 'success' : currentStep === -1 ? 'error' : ''}`}>
-            <div className="node-circle">3</div>
-            <div className="node-label">Transact</div>
-            <div className="node-desc">x.402 · quote · negotiate</div>
-          </div>
-          <div className={`pipeline-node ${currentStep === 4 ? 'success' : currentStep === -1 ? 'error' : ''}`}>
-            <div className="node-circle">4</div>
-            <div className="node-label">Settle</div>
-            <div className="node-desc">VCC issuance · payment</div>
-          </div>
-        </div>
-
-        {currentStep === 3 && activeUseCase !== 'micropayment' && activeUseCase !== 'iot' && (
-          <div className="action-info-box">
-            <h4>🤖 AP4M Transact — Negotiation Active (Attempt {negotiationAttemptCount}/10)...</h4>
-            <p>
-              Agent is using the <strong>{strategy}</strong> bargaining strategy, negotiating via a secured x.402 channel to settle under the <strong>${maxBudget}</strong> permission mandate.
-            </p>
-          </div>
-        )}
-        {currentStep === 3 && activeUseCase === 'micropayment' && (
-          <div className="action-info-box">
-            <h4>⚡ x.402 Micropayment Session Active...</h4>
-            <p>
-              Agent is executing pay-per-call API requests. Each call triggers a <strong>402 Payment Required</strong> challenge, the agent signs a USDC proof on Base, and data is delivered inline.
-            </p>
-          </div>
-        )}
-        {currentStep === 3 && activeUseCase === 'iot' && (
-          <div className="action-info-box">
-            <h4>🔌 IoT Device Auto-Pay — M2M Transaction...</h4>
-            <p>
-              Device threshold crossed. Agent is executing a fixed-rate payment autonomously under the pre-authorised device mandate. No human intervention required.
-            </p>
-          </div>
-        )}
-        {agentCredential && (
-          <div style={{ marginTop: '1rem', padding: '0.65rem 1rem', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', fontSize: '0.72rem', color: '#166534' }}>
-            <strong>Agent DID:</strong> <span style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>{agentCredential}</span>
-          </div>
-        )}
-      </section>
-
-      {/* System details and conversation logs */}
-      <section className="detail-panels" aria-label="System details and conversation logs">
-        <div>
-          <div className="panel-header">
-            <span>⚙️ System Execution Stream (Audit Logs)</span>
-            <span style={{ fontSize: '0.7rem', color: '#64748b' }}>FastAPI &bull; Pydantic &bull; Visa APIs</span>
-          </div>
-          <div className="console-box" role="log" aria-label="System logs output">
-            {logs.length === 0 && (
-              <div className="console-line info">&gt; System initialized. Awaiting machine mandate deployment parameters...</div>
-            )}
-            {logs.map((log, idx) => (
-              <div key={idx} className={`console-line ${log.type}`}>
-                <span style={{ color: '#475569', marginRight: '0.5rem' }}>[{log.time}]</span>
-                &gt; {log.text}
-              </div>
-            ))}
-            <div ref={consoleEndRef} />
-          </div>
-        </div>
-
-        <div>
-          <div className="panel-header">
-            <span>💬 Agent-Vendor Bargaining Dialogue</span>
-            <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Secure Tunnel</span>
-          </div>
-          <div className="chat-box" aria-label="Bargaining chat log">
-            {chatHistory.length === 0 && (
-              <div className="chat-placeholder">
-                Dialogue channel offline. Deploy the agent to watch negotiation play out in real-time.
-              </div>
-            )}
-            {chatHistory.map((chat, idx) => (
-              <div key={idx} className={`chat-bubble ${chat.sender}`}>
-                <div className="bubble-sender">
-                  {chat.sender === 'buyer' ? (
-                    <>
-                      <span>🤖 Buyer Agent</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>🏪 Vendor Node ({vendorId})</span>
-                    </>
-                  )}
-                </div>
-                <div>{chat.message}</div>
-              </div>
-            ))}
-            <div ref={chatEndRef} />
-          </div>
-        </div>
-      </section>
-
-      {/* Human-in-the-Loop Threshold Overlay */}
+      {/* ── HITL Modal ── */}
       {showHITL && pendingPayment && (
         <div className="hitl-backdrop" role="dialog" aria-modal="true" aria-labelledby="hitl-title">
           <div className="hitl-modal">
             <div className="hitl-icon-wrapper">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/>
-                <line x1="12" y1="17" x2="12.01" y2="17"/>
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
               </svg>
             </div>
-            <h3 id="hitl-title">Human-in-the-Loop Authorization Needed</h3>
-            <p>
-              An autonomous transaction has reached the final settlement phase but triggered a boundary exception: the negotiated price exceeds your automatic approval threshold.
-            </p>
+            <h3 id="hitl-title">Authorization Required</h3>
+            <p>Negotiated price exceeds auto-approval threshold.</p>
 
             <div className="hitl-details">
               <div className="hitl-detail-row">
-                <span className="hitl-detail-label">Vendor ID:</span>
+                <span className="hitl-detail-label">Vendor</span>
                 <span className="hitl-detail-val">{pendingPayment.merchant_id}</span>
               </div>
               <div className="hitl-detail-row">
-                <span className="hitl-detail-label">Original Quote:</span>
+                <span className="hitl-detail-label">Original Ask</span>
                 <span className="hitl-detail-val">${pendingPayment.original_price.toFixed(2)}</span>
               </div>
               <div className="hitl-detail-row">
-                <span className="hitl-detail-label">Negotiated Price:</span>
+                <span className="hitl-detail-label">Negotiated</span>
                 <span className="hitl-detail-val text-warning">${pendingPayment.amount.toFixed(2)}</span>
               </div>
               <div className="hitl-detail-row">
-                <span className="hitl-detail-label">Policy Gate Triggered:</span>
-                <span className="hitl-detail-val alert">&gt; ${parseFloat(hitlThreshold).toFixed(2)} limit</span>
+                <span className="hitl-detail-label">Gate Triggered</span>
+                <span className="hitl-detail-val alert">&gt; ${parseFloat(hitlThreshold).toFixed(2)}</span>
               </div>
               <div className="hitl-detail-row">
-                <span className="hitl-detail-label">Est. Cash Saved:</span>
+                <span className="hitl-detail-label">Cash Saved</span>
                 <span className="hitl-detail-val text-success">${pendingPayment.savings.toFixed(2)}</span>
               </div>
             </div>
 
             <div className="hitl-actions">
-              <button 
-                id="btn-hitl-approve"
-                className="btn btn-success" 
-                onClick={() => handleHITLApproval(true)}
-              >
+              <button id="btn-hitl-approve" className="btn btn-success" onClick={() => handleHITLApproval(true)}>
                 Sign & Release VCC
               </button>
-              <button 
-                id="btn-hitl-reject"
-                className="btn btn-danger" 
-                onClick={() => handleHITLApproval(false)}
-              >
+              <button id="btn-hitl-reject" className="btn btn-danger" onClick={() => handleHITLApproval(false)}>
                 Decline & Revoke
               </button>
             </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }
