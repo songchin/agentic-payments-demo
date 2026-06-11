@@ -1,0 +1,59 @@
+.protocol-bar {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow-x: auto;
+  margin-bottom: 1.5rem;
+}
+
+.protocol-step {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #94a3b8;
+  background: transparent;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.protocol-step .step-index {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.protocol-step.active {
+  background: #eef2ff;
+  color: #6366f1;
+}
+
+.protocol-step.active .step-index {
+  background: #6366f1;
+  color: white;
+}
+
+.protocol-step.error {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.protocol-step.error .step-index {
+  background: #dc2626;
+  color: white;
+}
