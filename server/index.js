@@ -326,8 +326,8 @@ app.get('/network', (_req, res) => {
 // ── Start ─────────────────────────────────────────────────────────────────────
 
 const PORT = process.env.PORT ?? 3001
-app.listen(PORT, () => {
-  console.log(`\n🚀  Agentic Payment Server  :${PORT}`)
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`\n🚀  Agentic Payment Server  :${PORT}  (all interfaces)`)
   console.log(`🔒  Mode: ${SIMULATION_MODE ? 'SIMULATION (no .env keys)' : `ONCHAIN — Base ${NETWORK}`}`)
   if (!SIMULATION_MODE) console.log(`🔍  Explorer: ${EXPLORER}\n`)
 })
