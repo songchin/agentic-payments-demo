@@ -222,12 +222,34 @@ function App() {
       }
     } catch (err) {
       console.error('Server connection error:', err);
-      addLog('Server offline. Start: cd server && npm start', 'danger');
     }
   };
 
+  // Track whether offline warning was already shown (survives StrictMode double-invoke)
+  const offlineWarned = useRef(false);
+
   useEffect(() => {
-    fetchBalances();
+    fetch(`${BACKEND_URL}/balances`)
+      .then(r => r.json())
+      .then(data => {
+        setBalances({ buyer_agent: data.buyer_agent, merchant_agent: data.merchant_agent });
+        if (data.network) {
+          setNetworkInfo({
+            mode:             data.network === 'simulation' ? 'simulation' : 'onchain',
+            network:          data.network,
+            explorer:         data.explorer,
+            buyer_address:    data.buyer_address,
+            merchant_address: data.merchant_address,
+          });
+        }
+        offlineWarned.current = false;
+      })
+      .catch(() => {
+        if (!offlineWarned.current) {
+          offlineWarned.current = true;
+          addLog('Server offline — run: cd server && npm start', 'danger');
+        }
+      });
   }, []);
 
   // Auto scroll
