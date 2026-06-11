@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 import ProtocolBar from './components/ProtocolBar';
 
-const BACKEND_URL = `http://${window.location.hostname}:8000`;
+const BACKEND_URL = `http://${window.location.hostname}:3001`;
 
 const USE_CASE_CONFIGS = {
   shopping: {
@@ -149,6 +149,9 @@ function App() {
   const [complianceStatus, setComplianceStatus] = useState('Awaiting Staging');
   const [currentActivity, setCurrentActivity] = useState('System ready for deployment.');
 
+  // Network / wallet info from Node server
+  const [networkInfo, setNetworkInfo] = useState({ mode: 'simulation', network: null, explorer: null, buyer_address: null, merchant_address: null });
+
   // Auto-scroll refs
   const consoleEndRef = useRef(null);
   const chatEndRef = useRef(null);
@@ -202,15 +205,24 @@ function App() {
     }
   }, [vendorId]);
 
-  // Fetch balances initially
+  // Fetch balances + network info
   const fetchBalances = async () => {
     try {
       const res = await fetch(`${BACKEND_URL}/balances`);
       const data = await res.json();
-      setBalances(data);
+      setBalances({ buyer_agent: data.buyer_agent, merchant_agent: data.merchant_agent });
+      if (data.network) {
+        setNetworkInfo({
+          mode:             data.network === 'simulation' ? 'simulation' : 'onchain',
+          network:          data.network,
+          explorer:         data.explorer,
+          buyer_address:    data.buyer_address,
+          merchant_address: data.merchant_address,
+        });
+      }
     } catch (err) {
-      console.error('Ledger connection error:', err);
-      addLog('Ledger connection offline. Ensure backend is running.', 'danger');
+      console.error('Server connection error:', err);
+      addLog('Server offline. Start: cd server && npm start', 'danger');
     }
   };
 
@@ -227,8 +239,8 @@ function App() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatHistory]);
 
-  const addLog = (text, type = 'info') => {
-    setLogs((prev) => [...prev, { text, type, time: new Date().toLocaleTimeString() }]);
+  const addLog = (text, type = 'info', explorerUrl = null) => {
+    setLogs((prev) => [...prev, { text, type, time: new Date().toLocaleTimeString(), explorerUrl }]);
   };
 
   const resetSimulation = async () => {
@@ -326,8 +338,11 @@ function App() {
         const mandateData = await mandateRes.json();
         mandate_id = mandateData.mandate_id;
         setActiveMandateId(mandate_id);
-        addLog(`-> Permission mandate signed: ${mandate_id}`, 'success');
-        addLog(`-> Spend cap locked: $${parseFloat(maxBudget).toFixed(2)} · Vendor: ${vendorId}`, 'info');
+        addLog(`-> Off-chain mandate signed: ${mandate_id}`, 'success');
+        addLog(`-> Spend cap locked: $${parseFloat(maxBudget).toFixed(2)} USDC · Vendor: ${vendorId}`, 'info');
+        if (mandateData.approve_tx) {
+          addLog(`-> On-chain USDC.approve() confirmed ↗`, 'success', mandateData.explorer_url);
+        }
 
         // Step 3: Transact — Vendor Discovery via x.402
         setCurrentStep(3);
@@ -596,10 +611,11 @@ function App() {
       setRoiEfficiency('99.9%');
 
       const currLabel = settlementCurrency === 'USDC' ? 'USDC (Base)' : 'USD';
-      addLog(`🎉 SETTLED! Tx Hash: ${(outcome.tx_id || outcome.id || 'n/a').substring(0, 16)} · Rail: ${currLabel}`, 'success');
-      addLog(`-> Virtual Card automatically FROZEN/SHIELDED by Shielding Engine to prevent leaks.`, 'success');
-      addLog(`-> Buyer Agent Capital: -$${amount.toFixed(2)} | Merchant Node: +$${amount.toFixed(2)} ${currLabel}`, 'success');
-      addLog('[x.402 / AP4M] M2M Session completed cleanly. Channel released.', 'success');
+      const txShort   = (outcome.tx_hash || outcome.tx_id || 'n/a').substring(0, 18);
+      addLog(`🎉 SETTLED! ${outcome.simulation ? 'Sim tx' : `Tx ${txShort}…`} · Rail: ${currLabel}`, 'success', outcome.explorer_url);
+      if (outcome.block) addLog(`-> Confirmed block #${outcome.block} on Base ${networkInfo.network}`, 'success');
+      addLog(`-> VCC frozen. Buyer: -$${amount.toFixed(2)} | Merchant: +$${amount.toFixed(2)} ${currLabel}`, 'success');
+      addLog('[x.402 / AP4M] M2M session complete. Channel released.', 'success');
 
     } catch (err) {
       console.error(err);
@@ -707,6 +723,11 @@ function App() {
             <div className="status-badge ledger" id="status-ledger">
               <span className="dot" />VCC Issuer
             </div>
+            {networkInfo.network && networkInfo.network !== 'simulation' && (
+              <div className="status-badge chain">
+                <span className="dot chain-dot" />Base {networkInfo.network === 'mainnet' ? 'Mainnet' : 'Sepolia'}
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -899,6 +920,9 @@ function App() {
               {logs.map((log, idx) => (
                 <div key={idx} className={`console-line ${log.type}`}>
                   <span className="log-time">[{log.time}]</span> &gt; {log.text}
+                  {log.explorerUrl && (
+                    <a href={log.explorerUrl} target="_blank" rel="noopener noreferrer" className="tx-link"> ↗ Basescan</a>
+                  )}
                 </div>
               ))}
               <div ref={consoleEndRef} />
@@ -938,10 +962,16 @@ function App() {
             <div className="balance-card buyer">
               <h4>🤖 Buyer Capital</h4>
               <p className="balance-value">${balances.buyer_agent.toFixed(2)}</p>
+              {networkInfo.buyer_address && (
+                <p className="wallet-addr">{networkInfo.buyer_address.slice(0, 6)}…{networkInfo.buyer_address.slice(-4)}</p>
+              )}
             </div>
             <div className="balance-card merchant">
               <h4>🏪 Vendor Node</h4>
               <p className="balance-value">${balances.merchant_agent.toFixed(2)}</p>
+              {networkInfo.merchant_address && (
+                <p className="wallet-addr">{networkInfo.merchant_address.slice(0, 6)}…{networkInfo.merchant_address.slice(-4)}</p>
+              )}
             </div>
           </div>
 

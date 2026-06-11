@@ -16,8 +16,8 @@ set ETH_IP=%ETH_IP: =%
 
 :start
 
-echo Starting backend (FastAPI) on port 8000...
-start "Autonome Backend" powershell -NoExit -Command "cd /d '%~dp0'; Write-Host 'Starting FastAPI backend...' -ForegroundColor Cyan; venv\Scripts\activate; uvicorn ledger:app --reload --host 0.0.0.0 --port 8000"
+echo Starting backend (Node/viem) on port 3001...
+start "Autonome Backend" powershell -NoExit -Command "cd /d '%~dp0server'; Write-Host 'Starting Node backend (viem + Base)...' -ForegroundColor Cyan; node index.js"
 
 echo Starting frontend (Vite) on port 5173...
 start "Autonome Frontend" powershell -NoExit -Command "cd /d '%~dp0frontend'; Write-Host 'Starting Vite frontend...' -ForegroundColor Cyan; npm run dev -- --host"

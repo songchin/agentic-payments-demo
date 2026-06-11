@@ -1,0 +1,333 @@
+import 'dotenv/config'
+import express from 'express'
+import cors from 'cors'
+import { createPublicClient, createWalletClient, http, parseUnits, formatUnits, parseAbi } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
+import { baseSepolia, base } from 'viem/chains'
+import { randomBytes } from 'crypto'
+
+// ── Chain config ─────────────────────────────────────────────────────────────
+
+const NETWORK  = process.env.NETWORK === 'mainnet' ? 'mainnet' : 'sepolia'
+const chain    = NETWORK === 'mainnet' ? base : baseSepolia
+const RPC_URL  = process.env.BASE_RPC_URL || (NETWORK === 'mainnet' ? 'https://mainnet.base.org' : 'https://sepolia.base.org')
+const EXPLORER = NETWORK === 'mainnet' ? 'https://basescan.org' : 'https://sepolia.basescan.org'
+
+const USDC_ADDRESS = NETWORK === 'mainnet'
+  ? '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+  : '0x036CbD53842c5426634e7929541eC2318f3dCF7e'
+
+const USDC_ABI = parseAbi([
+  'function balanceOf(address owner) view returns (uint256)',
+  'function transfer(address to, uint256 amount) returns (bool)',
+  'function approve(address spender, uint256 amount) returns (bool)',
+  'function transferFrom(address from, address to, uint256 amount) returns (bool)',
+  'function allowance(address owner, address spender) view returns (uint256)',
+])
+
+const USDC_DECIMALS = 6
+const toUsdc   = (n) => parseUnits(n.toString(), USDC_DECIMALS)
+const fromUsdc = (n) => parseFloat(formatUnits(n, USDC_DECIMALS))
+
+// ── Wallet setup ─────────────────────────────────────────────────────────────
+
+const SIMULATION_MODE = !process.env.BUYER_PRIVATE_KEY
+
+let buyerAccount, merchantAccount, publicClient, buyerWalletClient, merchantWalletClient
+
+if (SIMULATION_MODE) {
+  console.warn('⚠️  No BUYER_PRIVATE_KEY set — running in simulation mode.')
+  console.warn('   Run: node setup-wallets.js  to generate wallets.')
+} else {
+  buyerAccount    = privateKeyToAccount(process.env.BUYER_PRIVATE_KEY)
+  merchantAccount = process.env.MERCHANT_PRIVATE_KEY
+    ? privateKeyToAccount(process.env.MERCHANT_PRIVATE_KEY)
+    : null
+
+  publicClient = createPublicClient({ chain, transport: http(RPC_URL) })
+
+  buyerWalletClient = createWalletClient({
+    account: buyerAccount,
+    chain,
+    transport: http(RPC_URL),
+  })
+
+  if (merchantAccount) {
+    merchantWalletClient = createWalletClient({
+      account: merchantAccount,
+      chain,
+      transport: http(RPC_URL),
+    })
+  }
+
+  console.log(`🔗  Base ${NETWORK}  ${RPC_URL}`)
+  console.log(`👤  Buyer:    ${buyerAccount.address}`)
+  console.log(`🏪  Merchant: ${merchantAccount?.address ?? process.env.MERCHANT_ADDRESS ?? '(unset)'}`)
+}
+
+// ── In-memory state ───────────────────────────────────────────────────────────
+
+const MANDATES = {}
+let SIM_BALANCES = { buyer_agent: 1000.00, merchant_agent: 0.00 }
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function merchantAddress() {
+  return merchantAccount?.address ?? process.env.MERCHANT_ADDRESS ?? null
+}
+
+function txUrl(hash) {
+  return hash ? `${EXPLORER}/tx/${hash}` : null
+}
+
+async function readBalances() {
+  if (SIMULATION_MODE) {
+    return {
+      buyer_agent:      SIM_BALANCES.buyer_agent,
+      merchant_agent:   SIM_BALANCES.merchant_agent,
+      buyer_address:    null,
+      merchant_address: null,
+      network:          'simulation',
+      explorer:         null,
+    }
+  }
+
+  const merchantAddr = merchantAddress() ?? '0x0000000000000000000000000000000000000000'
+  const [buyerBal, merchantBal] = await Promise.all([
+    publicClient.readContract({ address: USDC_ADDRESS, abi: USDC_ABI, functionName: 'balanceOf', args: [buyerAccount.address] }),
+    publicClient.readContract({ address: USDC_ADDRESS, abi: USDC_ABI, functionName: 'balanceOf', args: [merchantAddr] }),
+  ])
+
+  return {
+    buyer_agent:      fromUsdc(buyerBal),
+    merchant_agent:   fromUsdc(merchantBal),
+    buyer_address:    buyerAccount.address,
+    merchant_address: merchantAddr,
+    network:          NETWORK,
+    explorer:         EXPLORER,
+  }
+}
+
+// ── Vendor catalogue (ported from ledger.py) ──────────────────────────────────
+
+const QUOTES = {
+  aws_mock:           { name: 'AWS Cloud Instance (t3.xlarge)',           price: 490.00, min_price: 410.00, rating: 4.9 },
+  openai_mock:        { name: 'OpenAI API Credits (Tier 3)',              price: 350.00, min_price: 310.00, rating: 4.8 },
+  salesforce_mock:    { name: 'Salesforce Seat Addon',                    price: 600.00, min_price: 550.00, rating: 4.5 },
+  shopify_mock:       { name: 'Braun Series 9 Electric Shaver (Shopify)', price: 115.00, min_price:  95.00, rating: 4.7 },
+  amazon_mock:        { name: 'Braun Series 9 Electric Shaver (Amazon)',  price: 110.00, min_price:  98.00, rating: 4.6 },
+  luxury_scrape:      { name: 'Hugo Boss Gala Suit & Tie Package',        price: 520.00, min_price: 440.00, rating: 4.9 },
+  nordstrom_mock:     { name: 'Nordstrom Retail Tuxedo Package',          price: 540.00, min_price: 480.00, rating: 4.8 },
+  adyen_subscription: { name: 'Organic Espresso Beans (3x 1kg Bundle)',   price: 110.00, min_price:  85.00, rating: 4.8 },
+  stripe_billing:     { name: 'Stripe Auto-reorder Espresso Beans',       price: 105.00, min_price:  90.00, rating: 4.7 },
+  market_data_api:    { name: 'Real-time Market Data Feed (x.402)',       price:   0.005, min_price: 0.005, rating: 4.9 },
+  ai_inference_api:   { name: 'AI Inference API Call (x.402)',            price:   0.010, min_price: 0.010, rating: 4.8 },
+  ev_charging:        { name: 'EV Charge Top-up (30 kWh)',                price:  18.50, min_price:  18.50, rating: 4.7 },
+  iot_bandwidth:      { name: 'IoT Bandwidth Package (1 GB)',             price:  12.00, min_price:  12.00, rating: 4.6 },
+  custom_vendor:      { name: 'Custom API License',                       price: 480.00, min_price: 420.00, rating: 4.2 },
+}
+
+// ── Express app ───────────────────────────────────────────────────────────────
+
+const app = express()
+app.use(cors())
+app.use(express.json())
+
+// GET /balances
+app.get('/balances', async (_req, res) => {
+  try {
+    res.json(await readBalances())
+  } catch (err) {
+    res.status(500).json({ detail: err.message })
+  }
+})
+
+// POST /agent/credential
+app.post('/agent/credential', (_req, res) => {
+  const addr = SIMULATION_MODE
+    ? `0x${randomBytes(20).toString('hex')}`
+    : buyerAccount.address
+
+  res.json({
+    did:              `did:pkh:eip155:${chain.id}:${addr}`,
+    chain:            NETWORK === 'mainnet' ? 'base' : 'base-sepolia',
+    status:           'VERIFIED',
+    credential_hash:  addr,
+    wallet_address:   addr,
+  })
+})
+
+// POST /mandate/create
+// Dual enforcement: store off-chain cap + call USDC.approve() on-chain
+app.post('/mandate/create', async (req, res) => {
+  const { max_budget, vendor_id } = req.body
+  const mandateId = `mandate_${randomBytes(4).toString('hex')}`
+
+  // ── Check 1: off-chain cap (fast gate) ──────────────────────────────────────
+  MANDATES[mandateId] = { max_budget, vendor_id, created_at: Date.now() }
+
+  let approveTxHash   = null
+  let onChainApproval = false
+
+  // ── Check 2: on-chain ERC-20 approve() (trustless gate) ────────────────────
+  if (!SIMULATION_MODE) {
+    const mAddr = merchantAddress()
+    if (mAddr) {
+      try {
+        const hash = await buyerWalletClient.writeContract({
+          address:      USDC_ADDRESS,
+          abi:          USDC_ABI,
+          functionName: 'approve',
+          args:         [mAddr, toUsdc(max_budget)],
+        })
+        await publicClient.waitForTransactionReceipt({ hash, timeout: 30_000 })
+        approveTxHash   = hash
+        onChainApproval = true
+        MANDATES[mandateId].approve_tx      = hash
+        MANDATES[mandateId].approved_spender = mAddr
+        console.log(`✅  approve() ${hash}`)
+      } catch (err) {
+        console.warn('approve() failed (continuing with off-chain only):', err.shortMessage ?? err.message)
+      }
+    }
+  }
+
+  res.json({
+    status:           'signed',
+    mandate_id:       mandateId,
+    on_chain_approval: onChainApproval,
+    approve_tx:       approveTxHash,
+    explorer_url:     txUrl(approveTxHash),
+  })
+})
+
+// POST /pay/execute
+// Off-chain cap check → on-chain transferFrom (if approved) or transfer()
+app.post('/pay/execute', async (req, res) => {
+  const { mandate_id, amount, merchant_id } = req.body
+
+  if (!MANDATES[mandate_id]) {
+    return res.status(404).json({ detail: 'Invalid mandate' })
+  }
+
+  const mandate = MANDATES[mandate_id]
+
+  // ── Off-chain check ──────────────────────────────────────────────────────────
+  if (amount > mandate.max_budget) {
+    return res.status(400).json({ detail: `Amount $${amount} exceeds mandate cap $${mandate.max_budget}` })
+  }
+
+  // ── Simulation fallback ──────────────────────────────────────────────────────
+  if (SIMULATION_MODE) {
+    if (SIM_BALANCES.buyer_agent < amount) {
+      return res.status(400).json({ detail: 'Insufficient balance' })
+    }
+    SIM_BALANCES.buyer_agent   -= amount
+    SIM_BALANCES.merchant_agent += amount
+    return res.json({
+      status:       'SETTLED',
+      tx_id:        `0x${randomBytes(32).toString('hex')}`,
+      tx_hash:      null,
+      explorer_url: null,
+      simulation:   true,
+      balances:     await readBalances(),
+    })
+  }
+
+  // ── On-chain payment ─────────────────────────────────────────────────────────
+  try {
+    const mAddr = merchantAddress()
+    if (!mAddr) throw new Error('No merchant address configured')
+
+    let txHash
+
+    if (mandate.approve_tx && merchantWalletClient) {
+      // Merchant pulls via prior approval (transferFrom)
+      txHash = await merchantWalletClient.writeContract({
+        address:      USDC_ADDRESS,
+        abi:          USDC_ABI,
+        functionName: 'transferFrom',
+        args:         [buyerAccount.address, mAddr, toUsdc(amount)],
+      })
+      console.log(`↗  transferFrom() ${txHash}`)
+    } else {
+      // Buyer pushes directly (transfer)
+      txHash = await buyerWalletClient.writeContract({
+        address:      USDC_ADDRESS,
+        abi:          USDC_ABI,
+        functionName: 'transfer',
+        args:         [mAddr, toUsdc(amount)],
+      })
+      console.log(`↗  transfer() ${txHash}`)
+    }
+
+    const receipt  = await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 60_000 })
+    const balances = await readBalances()
+
+    res.json({
+      status:       'SETTLED',
+      tx_id:        txHash,
+      tx_hash:      txHash,
+      block:        receipt.blockNumber.toString(),
+      explorer_url: txUrl(txHash),
+      simulation:   false,
+      balances,
+    })
+  } catch (err) {
+    console.error('payment failed:', err.shortMessage ?? err.message)
+    res.status(400).json({ detail: err.shortMessage ?? err.message })
+  }
+})
+
+// POST /vendor/quote
+app.post('/vendor/quote', (req, res) => {
+  const { vendor_id, product_name } = req.body
+  const key  = QUOTES[vendor_id] ? vendor_id : 'custom_vendor'
+  const data = { ...QUOTES[key] }
+  if (key === 'custom_vendor' && product_name) data.name = product_name
+  res.json(data)
+})
+
+// POST /card/generate
+app.post('/card/generate', (req, res) => {
+  const { amount_limit, vendor_id } = req.body
+  const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min
+  res.json({
+    card_number:  `4111 ${rand(1000, 9999)} ${rand(1000, 9999)} ${rand(1000, 9999)}`,
+    cvv:          `${rand(100, 999)}`,
+    expiry:       '07/27',
+    card_holder:  'Autonome Buyer Agent',
+    status:       'ACTIVE',
+    limit:        amount_limit,
+    vendor_lock:  vendor_id,
+  })
+})
+
+// POST /reset
+app.post('/reset', async (_req, res) => {
+  Object.keys(MANDATES).forEach(k => delete MANDATES[k])
+  if (SIMULATION_MODE) SIM_BALANCES = { buyer_agent: 1000.00, merchant_agent: 0.00 }
+  res.json({ status: 'reset', balances: await readBalances() })
+})
+
+// GET /network  — surface chain info to UI
+app.get('/network', (_req, res) => {
+  res.json({
+    mode:             SIMULATION_MODE ? 'simulation' : 'onchain',
+    network:          SIMULATION_MODE ? 'simulation' : NETWORK,
+    chain_id:         chain.id,
+    usdc_contract:    USDC_ADDRESS,
+    explorer:         EXPLORER,
+    buyer_address:    SIMULATION_MODE ? null : buyerAccount?.address,
+    merchant_address: SIMULATION_MODE ? null : merchantAddress(),
+  })
+})
+
+// ── Start ─────────────────────────────────────────────────────────────────────
+
+const PORT = process.env.PORT ?? 3001
+app.listen(PORT, () => {
+  console.log(`\n🚀  Agentic Payment Server  :${PORT}`)
+  console.log(`🔒  Mode: ${SIMULATION_MODE ? 'SIMULATION (no .env keys)' : `ONCHAIN — Base ${NETWORK}`}`)
+  if (!SIMULATION_MODE) console.log(`🔍  Explorer: ${EXPLORER}\n`)
+})

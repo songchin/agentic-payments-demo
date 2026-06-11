@@ -101,6 +101,8 @@
 }
 
 .status-badge.ledger .dot { background: var(--info); }
+.status-badge.chain .dot  { background: #8b5cf6; }
+.chain-dot { background: #8b5cf6 !important; }
 
 /* =============================================
    USE CASE TABS
@@ -538,6 +540,14 @@
 .balance-card.buyer .balance-value { color: var(--success); }
 .balance-card.merchant .balance-value { color: var(--info); }
 
+.wallet-addr {
+  margin: 0.2rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
 /* =============================================
    ROI METRICS
    ============================================= */
@@ -763,6 +773,19 @@
 .console-line.success { color: #34d399; }
 .console-line.warn { color: #fbbf24; }
 .console-line.danger { color: #f87171; }
+
+.tx-link {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.5rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #34d399;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(52, 211, 153, 0.4);
+  transition: color 0.15s;
+}
+.tx-link:hover { color: #6ee7b7; }
 
 /* =============================================
    CHAT / BARGAINING DIALOGUE
