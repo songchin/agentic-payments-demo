@@ -68,6 +68,7 @@ if (SIMULATION_MODE) {
 // ── In-memory state ───────────────────────────────────────────────────────────
 
 const MANDATES = {}
+const RETURNS  = {}
 let SIM_BALANCES = { buyer_agent: 1000.00, merchant_agent: 0.00 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -308,9 +309,74 @@ app.post('/card/generate', (req, res) => {
   })
 })
 
+// ── Return lifecycle endpoints ────────────────────────────────────────────────
+
+// POST /return/initiate
+app.post('/return/initiate', (req, res) => {
+  const { mandate_id, vendor_id, amount } = req.body
+  if (!MANDATES[mandate_id]) return res.status(404).json({ detail: 'Mandate not found' })
+
+  const returnId = `RTN_${randomBytes(4).toString('hex').toUpperCase()}`
+  RETURNS[returnId] = { mandate_id, vendor_id, amount, status: 'APPROVED', created_at: Date.now() }
+
+  res.json({ return_id: returnId, status: 'APPROVED', policy: '30-day return window' })
+})
+
+// POST /return/label
+app.post('/return/label', (req, res) => {
+  const { return_id } = req.body
+  if (!RETURNS[return_id]) return res.status(404).json({ detail: 'Return not found' })
+
+  const carriers   = ['FedEx', 'UPS', 'USPS']
+  const carrier    = carriers[Math.floor(Math.random() * carriers.length)]
+  const trackingId = `${carrier.substring(0,3).toUpperCase()}${randomBytes(5).toString('hex').toUpperCase()}`
+
+  RETURNS[return_id].tracking_id = trackingId
+  RETURNS[return_id].carrier     = carrier
+
+  res.json({ tracking_id: trackingId, carrier, label_code: return_id, estimated_days: 2 })
+})
+
+// POST /return/refund  — reverse settlement
+app.post('/return/refund', async (req, res) => {
+  const { return_id, mandate_id, amount, merchant_id } = req.body
+  if (!RETURNS[return_id])  return res.status(404).json({ detail: 'Return not found' })
+  if (!MANDATES[mandate_id]) return res.status(404).json({ detail: 'Mandate not found' })
+
+  if (SIMULATION_MODE) {
+    SIM_BALANCES.buyer_agent    += amount
+    SIM_BALANCES.merchant_agent -= amount
+    RETURNS[return_id].status    = 'REFUNDED'
+    return res.json({ status: 'REFUNDED', tx_hash: null, explorer_url: null, simulation: true, balances: await readBalances() })
+  }
+
+  try {
+    let txHash
+    if (merchantWalletClient) {
+      txHash = await merchantWalletClient.writeContract({
+        address: USDC_ADDRESS, abi: USDC_ABI,
+        functionName: 'transfer',
+        args: [buyerAccount.address, toUsdc(amount)],
+      })
+    } else {
+      // No merchant wallet — simulate refund balance only
+      SIM_BALANCES.buyer_agent    += amount
+      SIM_BALANCES.merchant_agent -= amount
+      RETURNS[return_id].status    = 'REFUNDED'
+      return res.json({ status: 'REFUNDED', tx_hash: null, simulation: true, balances: await readBalances() })
+    }
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 60_000 })
+    RETURNS[return_id].status = 'REFUNDED'
+    res.json({ status: 'REFUNDED', tx_hash: txHash, explorer_url: txUrl(txHash), block: receipt.blockNumber.toString(), simulation: false, balances: await readBalances() })
+  } catch (err) {
+    res.status(400).json({ detail: err.shortMessage ?? err.message })
+  }
+})
+
 // POST /reset
 app.post('/reset', async (_req, res) => {
   Object.keys(MANDATES).forEach(k => delete MANDATES[k])
+  Object.keys(RETURNS).forEach(k => delete RETURNS[k])
   if (SIMULATION_MODE) SIM_BALANCES = { buyer_agent: 1000.00, merchant_agent: 0.00 }
   res.json({ status: 'reset', balances: await readBalances() })
 })

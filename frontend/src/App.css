@@ -1128,6 +1128,72 @@
 .compliance-tag.neutral { background: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary); }
 
 /* =============================================
+   RETURN TRACKER (left column)
+   ============================================= */
+.return-tracker {
+  margin-top: 0.85rem;
+  padding: 0.85rem 0.9rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  animation: slideIn 0.25s ease-out;
+}
+
+.return-tracker-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin-bottom: 0.1rem;
+}
+
+.return-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.return-step.done   { color: var(--success); }
+.return-step.active { color: var(--primary); font-weight: 600; }
+.return-step.pending{ color: var(--text-muted); }
+
+.return-step-dot {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 50%;
+  background: var(--bg-secondary);
+  border: 1px solid currentColor;
+  margin-top: 1px;
+}
+
+.return-step.active .return-step-dot { animation: spin 1s linear infinite; border-style: dashed; }
+
+.return-step-sub {
+  font-size: 0.67rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  margin-top: 0.1rem;
+}
+
+.card-shield-badge.refunded {
+  background: var(--info-light);
+  border-color: var(--info);
+  color: var(--info);
+}
+
+/* =============================================
    CART MANIFEST (left column)
    ============================================= */
 .cart-manifest {

@@ -174,6 +174,12 @@ function App() {
   const [cartResults, setCartResults] = useState([]);
   const [cartProgress, setCartProgress] = useState({});
 
+  // Post-purchase return lifecycle state
+  const [returnStep,  setReturnStep]  = useState(null); // null | 'initiated' | 'label_fetched' | 'in_transit' | 'refunding' | 'refunded'
+  const [returnLabel, setReturnLabel] = useState(null); // { tracking_id, carrier }
+  const [returnTx,    setReturnTx]    = useState(null); // { tx_hash, explorer_url }
+  const [isReturning, setIsReturning] = useState(false);
+
   // Auto-scroll refs
   const consoleEndRef = useRef(null);
   const chatEndRef = useRef(null);
@@ -194,6 +200,7 @@ function App() {
     setVirtualCard(null);
     setCartResults([]);
     setCartProgress({});
+    setReturnStep(null); setReturnLabel(null); setReturnTx(null); setIsReturning(false);
     setProtocolStep('STANDBY');
     setTxPayloadHash('0x0000000000000000000000000000000000000000000000000000000000000000');
     setNegotiationAttemptCount(0);
@@ -314,6 +321,7 @@ function App() {
       setCurrentActivity('System reset. Balances restored.');
       setCartResults([]);
       setCartProgress({});
+      setReturnStep(null); setReturnLabel(null); setReturnTx(null); setIsReturning(false);
 
       const res = await fetch(`${BACKEND_URL}/reset`, { method: 'POST' });
       const data = await res.json();
@@ -322,6 +330,107 @@ function App() {
     } catch (err) {
       console.error(err);
       addLog('Failed to reset ledger.', 'danger');
+    }
+  };
+
+  // ── Post-Purchase Return Lifecycle ───────────────────────────────────────────
+  const triggerReturnWorkflow = async () => {
+    if (isReturning || !activeMandateId) return;
+    setIsReturning(true);
+    setReturnStep('initiated');
+    setReturnLabel(null);
+    setReturnTx(null);
+
+    const refundAmount = virtualCard?.limit ?? 0;
+
+    addLog('↩ Post-purchase return lifecycle initiated...', 'info');
+    addLog('[AP4M] Consumer agent dispatching return request to merchant agent...', 'step');
+
+    try {
+      // Step 1: Initiate return — merchant agent approves
+      await new Promise(r => setTimeout(r, 800));
+      const initRes = await fetch(`${BACKEND_URL}/return/initiate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mandate_id: activeMandateId, vendor_id: vendorId, amount: refundAmount }),
+      });
+      if (!initRes.ok) throw new Error((await initRes.json()).detail);
+      const init = await initRes.json();
+
+      addLog(`-> Return ${init.return_id} approved · policy: ${init.policy}`, 'success');
+      setChatHistory(prev => [...prev,
+        { sender: 'buyer',    message: `Return request for mandate ${activeMandateId.slice(-8)}. Item unused, original packaging.` },
+        { sender: 'merchant', message: `Return ${init.return_id} approved within policy window. Issuing prepaid label now...` },
+      ]);
+
+      // Step 2: Fetch return label from merchant agent
+      setReturnStep('label_fetched');
+      await new Promise(r => setTimeout(r, 1200));
+      const labelRes = await fetch(`${BACKEND_URL}/return/label`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ return_id: init.return_id }),
+      });
+      if (!labelRes.ok) throw new Error((await labelRes.json()).detail);
+      const label = await labelRes.json();
+      setReturnLabel(label);
+
+      addLog(`-> ${label.carrier} label issued · tracking: ${label.tracking_id}`, 'success');
+      setChatHistory(prev => [...prev,
+        { sender: 'merchant', message: `Prepaid ${label.carrier} label: ${label.tracking_id}. Drop-off window: ${label.estimated_days} business days.` },
+      ]);
+
+      // Step 3: Simulate carrier transit (3 stages)
+      setReturnStep('in_transit');
+      const stages = [
+        `${label.carrier}: Package picked up by carrier`,
+        `${label.carrier}: In transit to returns centre`,
+        `${label.carrier}: Delivered — inspection passed ✓`,
+      ];
+      for (const stage of stages) {
+        await new Promise(r => setTimeout(r, 1400));
+        addLog(`-> ${stage}`, 'step');
+        setChatHistory(prev => [...prev,
+          { sender: 'merchant', message: `[Carrier Update] ${stage} · ${label.tracking_id}` },
+        ]);
+      }
+
+      // Step 4: Token-matched refund execution
+      setReturnStep('refunding');
+      setCurrentActivity('Executing token-matched refund...');
+      await new Promise(r => setTimeout(r, 1000));
+      addLog('-> Token-matched refund executing — reversing USDC settlement...', 'step');
+
+      const refundRes = await fetch(`${BACKEND_URL}/return/refund`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ return_id: init.return_id, mandate_id: activeMandateId, amount: refundAmount, merchant_id: vendorId }),
+      });
+      if (!refundRes.ok) throw new Error((await refundRes.json()).detail);
+      const refund = await refundRes.json();
+
+      setBalances(refund.balances);
+      setReturnTx(refund);
+      setReturnStep('refunded');
+      setVirtualCard(prev => prev ? { ...prev, status: 'REFUNDED' } : prev);
+      setComplianceStatus('Return Settled');
+      setCurrentActivity('Return lifecycle complete. Refund confirmed.');
+
+      const txShort = refund.tx_hash ? refund.tx_hash.slice(0, 18) + '…' : 'Sim';
+      addLog(`✅ REFUNDED $${refundAmount.toFixed(2)} · ${txShort}`, 'success', refund.explorer_url);
+      addLog('[AP4M] Return lifecycle complete. Mandate closed.', 'success');
+
+      setChatHistory(prev => [...prev,
+        { sender: 'buyer',    message: `Refund of $${refundAmount.toFixed(2)} confirmed. Token matched to original VCC ****${virtualCard?.card_number?.slice(-4)}.` },
+        { sender: 'merchant', message: `Refund complete. Funds returned to buyer agent wallet. Mandate ${activeMandateId.slice(-8)} closed.` },
+      ]);
+
+    } catch (err) {
+      console.error(err);
+      addLog(`Return error: ${err.message}`, 'danger');
+      setReturnStep(null);
+    } finally {
+      setIsReturning(false);
     }
   };
 
@@ -1059,6 +1168,42 @@ function App() {
               </button>
             </div>
 
+            {/* Post-purchase return — appears after a settled + frozen VCC */}
+            {currentStep === 4 && virtualCard?.status?.includes('FROZEN') && !currentConfig.cartMode && !returnStep && (
+              <div style={{ marginTop: '0.75rem' }}>
+                <button className="btn btn-secondary btn-block" style={{ fontSize: '0.82rem' }}
+                  onClick={triggerReturnWorkflow} disabled={isReturning}>
+                  ↩ Initiate Return
+                </button>
+              </div>
+            )}
+
+            {returnStep && (
+              <div className="return-tracker">
+                <div className="return-tracker-label">↩ Return Lifecycle</div>
+                {[
+                  { key: 'initiated',    label: 'Return Approved' },
+                  { key: 'label_fetched',label: 'Label Issued', sub: returnLabel ? `${returnLabel.carrier} · ${returnLabel.tracking_id}` : null },
+                  { key: 'in_transit',   label: 'In Transit' },
+                  { key: 'refunded',     label: 'Refund Settled', sub: returnTx?.tx_hash ? returnTx.tx_hash.slice(0,14)+'…' : null },
+                ].map(step => {
+                  const ORDER = ['initiated','label_fetched','in_transit','refunding','refunded'];
+                  const ci = ORDER.indexOf(returnStep);
+                  const si = ORDER.indexOf(step.key) === -1 ? ORDER.indexOf('refunded') - 1 : ORDER.indexOf(step.key);
+                  const status = si < ci ? 'done' : si === ci || (step.key === 'refunded' && returnStep === 'refunding') ? 'active' : 'pending';
+                  return (
+                    <div key={step.key} className={`return-step ${status}`}>
+                      <span className="return-step-dot">{status === 'done' ? '✓' : status === 'active' ? '⟳' : '○'}</span>
+                      <div>
+                        <div>{step.label}</div>
+                        {step.sub && <div className="return-step-sub">{step.sub}</div>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {showRetryPrompt && (
               <div className="stall-panel">
                 <h4>⚠️ Stalled — 10/10 Attempts</h4>
@@ -1262,13 +1407,14 @@ function App() {
               <span>Virtual Debit Card</span>
               {virtualCard && (
                 <span className={`card-shield-badge ${
-                  virtualCard.status === 'ACTIVE' ? 'active' :
+                  virtualCard.status === 'ACTIVE'    ? 'active' :
+                  virtualCard.status === 'REFUNDED'  ? 'refunded' :
                   virtualCard.status.includes('PENDING') ? 'pending' : 'frozen'
                 }`}>{virtualCard.status}</span>
               )}
             </div>
 
-            <div className={`card-graphic ${!virtualCard ? 'inactive' : virtualCard.status.includes('FROZEN') ? 'used' : ''}`}>
+            <div className={`card-graphic ${!virtualCard ? 'inactive' : virtualCard.status.includes('FROZEN') || virtualCard.status === 'REFUNDED' ? 'used' : ''}`}>
               <div className="card-header-row">
                 <span className="card-brand">VISA Agentic Pay</span>
                 {!virtualCard && <span className="card-shield-badge frozen">Offline</span>}
