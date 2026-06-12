@@ -1128,6 +1128,119 @@
 .compliance-tag.neutral { background: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary); }
 
 /* =============================================
+   CART MANIFEST (left column)
+   ============================================= */
+.cart-manifest {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+
+.cart-manifest-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.2rem;
+}
+
+.cart-manifest-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.7rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.8rem;
+  transition: all 0.2s;
+}
+
+.cart-manifest-row.settling { border-color: var(--primary); background: var(--primary-light); }
+.cart-manifest-row.settled  { border-color: var(--success); background: var(--success-light); }
+.cart-manifest-row.failed   { border-color: var(--danger);  background: var(--danger-light); }
+
+.cart-manifest-item { display: flex; gap: 0.45rem; align-items: center; color: var(--text-primary); }
+.cart-manifest-right { display: flex; gap: 0.5rem; align-items: center; }
+.cart-manifest-budget { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-secondary); }
+.cart-manifest-status { font-size: 0.9rem; }
+
+.cart-manifest-total {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  border-top: 1px solid var(--border);
+  margin-top: 0.2rem;
+}
+
+/* =============================================
+   CART RESULTS TABLE (center chat pane)
+   ============================================= */
+.cart-results-table {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.25rem 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.cart-result-row {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr auto auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.8rem;
+  animation: slideIn 0.2s ease-out;
+}
+
+.cart-result-row.settled { border-color: var(--success); }
+.cart-result-row.failed  { border-color: var(--danger); }
+
+.cart-result-icon  { font-size: 1rem; }
+.cart-result-name  { color: var(--text-primary); font-weight: 500; }
+.cart-result-price { font-family: var(--font-mono); font-weight: 700; color: var(--text-primary); }
+.cart-result-save  { font-size: 0.72rem; color: var(--success); font-weight: 600; }
+.cart-result-status { display: flex; align-items: center; gap: 0.25rem; }
+
+.cart-result-total {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--primary-light);
+  border: 1px solid rgba(99,102,241,0.2);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-top: 0.2rem;
+}
+
+/* =============================================
+   CART VCC ROWS (right column)
+   ============================================= */
+.cart-vcc-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.45rem 0;
+  font-size: 0.78rem;
+  border-bottom: 1px solid var(--border);
+}
+.cart-vcc-row:last-child { border-bottom: none; }
+
+/* =============================================
    HELPERS
    ============================================= */
 .text-success { color: var(--success); }

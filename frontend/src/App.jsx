@@ -101,6 +101,24 @@ const USE_CASE_CONFIGS = {
     defaultBudget: 20,
     defaultHitl: 25,
     defaultStrategy: 'passive'
+  },
+  cart: {
+    id: 'cart',
+    icon: '🛒',
+    title: 'Multi-Merchant Cart Aggregation',
+    desc: 'Single agent intent fans out to 3 vendor nodes in parallel under a shared ACP token. Each runs its own mandate, negotiation, and VCC settlement simultaneously — aggregated into one cart result.',
+    cartMode: true,
+    cartItems: [
+      { vendorId: 'taco_protein', productName: 'Carne Asada (2 lbs)',       budget: 22, hitl: 20, strategy: 'aggressive', icon: '🥩' },
+      { vendorId: 'taco_produce', productName: 'Tortillas + Salsa Kit',     budget: 15, hitl: 13, strategy: 'moderate',   icon: '🌮' },
+      { vendorId: 'taco_dairy',   productName: 'Cheese + Sour Cream Bundle',budget: 12, hitl: 10, strategy: 'passive',    icon: '🧀' },
+    ],
+    defaultVendor: 'taco_protein',
+    vendors: [{ id: 'taco_protein', name: 'Taco Night Bundle (3 vendors)' }],
+    defaultProduct: 'Taco Night Bundle',
+    defaultBudget: 49,
+    defaultHitl: 40,
+    defaultStrategy: 'aggressive',
   }
 };
 
@@ -152,6 +170,10 @@ function App() {
   // Network / wallet info from Node server
   const [networkInfo, setNetworkInfo] = useState({ mode: 'simulation', network: null, explorer: null, buyer_address: null, merchant_address: null });
 
+  // Multi-merchant cart state
+  const [cartResults, setCartResults] = useState([]);
+  const [cartProgress, setCartProgress] = useState({});
+
   // Auto-scroll refs
   const consoleEndRef = useRef(null);
   const chatEndRef = useRef(null);
@@ -170,6 +192,8 @@ function App() {
     setLogs([]);
     setChatHistory([]);
     setVirtualCard(null);
+    setCartResults([]);
+    setCartProgress({});
     setProtocolStep('STANDBY');
     setTxPayloadHash('0x0000000000000000000000000000000000000000000000000000000000000000');
     setNegotiationAttemptCount(0);
@@ -288,6 +312,8 @@ function App() {
       setRoiEfficiency('0%');
       setComplianceStatus('Awaiting Staging');
       setCurrentActivity('System reset. Balances restored.');
+      setCartResults([]);
+      setCartProgress({});
 
       const res = await fetch(`${BACKEND_URL}/reset`, { method: 'POST' });
       const data = await res.json();
@@ -299,7 +325,151 @@ function App() {
     }
   };
 
+  // ── Multi-Merchant Cart Workflow ─────────────────────────────────────────────
+  const triggerCartWorkflow = async () => {
+    if (isRunning) return;
+    setIsRunning(true);
+    setCurrentStep(1);
+    setLogs([]);
+    setChatHistory([]);
+    setCartResults([]);
+    setCartProgress({});
+    setVirtualCard(null);
+    setProtocolStep('HANDSHAKE_INIT');
+    setRoiMoneySaved(0); setRoiTimeSaved('0.0m'); setRoiEfficiency('0%');
+    setComplianceStatus('Active Check');
+
+    const mockHash = '0x' + Array.from({length: 64}, () => Math.floor(Math.random()*16).toString(16)).join('');
+    setTxPayloadHash(mockHash);
+    const config = USE_CASE_CONFIGS['cart'];
+    const items  = config.cartItems;
+
+    addLog('🛒 Multi-Merchant Cart — deploying parallel agents...', 'info');
+    addLog('[ACP] Agent Cross-Commerce Protocol token initialising...', 'info');
+
+    try {
+      // Step 1: Shared agent credential
+      setCurrentActivity('Generating shared agent credential...');
+      addLog('Step 1/4: Agent Credential (shared ACP token)...', 'step');
+      await new Promise(r => setTimeout(r, 600));
+      const credRes  = await fetch(`${BACKEND_URL}/agent/credential`, { method: 'POST' });
+      const credData = credRes.ok ? await credRes.json() : {};
+      const agentDid = credData.did || `did:ap4m:${Array.from({length:40},()=>Math.floor(Math.random()*16).toString(16)).join('')}`;
+      setAgentCredential(agentDid);
+      addLog(`-> ACP DID: ${agentDid.substring(0, 42)}…`, 'success');
+
+      // Step 2: Parallel mandates
+      setCurrentStep(2);
+      setCurrentActivity('Creating mandates for all 3 vendors in parallel...');
+      addLog('Step 2/4: Parallel mandate creation (3 × USDC.approve())...', 'step');
+
+      const withMandates = await Promise.all(items.map(async item => {
+        const res  = await fetch(`${BACKEND_URL}/mandate/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ max_budget: item.budget, vendor_id: item.vendorId }),
+        });
+        const data = await res.json();
+        addLog(`-> ${item.icon} [${item.vendorId}] mandate: ${data.mandate_id}`, 'success');
+        if (data.approve_tx) addLog(`-> ${item.icon} approve() confirmed ↗`, 'success', data.explorer_url);
+        return { ...item, mandate_id: data.mandate_id };
+      }));
+
+      // Step 3: Parallel quote + quick 3-round negotiation
+      setCurrentStep(3);
+      setProtocolStep('CHALLENGE_VERIFIED');
+      setCurrentActivity('Negotiating all 3 vendors in parallel...');
+      addLog('Step 3/4: Parallel x.402 quote + negotiation (3 rounds each)...', 'step');
+      setProtocolStep('M2M_TUNNEL_SECURED');
+
+      const negotiated = await Promise.all(withMandates.map(async item => {
+        const qRes  = await fetch(`${BACKEND_URL}/vendor/quote`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ vendor_id: item.vendorId, product_name: item.productName }),
+        });
+        const quote = await qRes.json();
+        addLog(`-> ${item.icon} ${item.vendorId} ask: $${quote.price.toFixed(2)}`, 'info');
+
+        let finalPrice = quote.price;
+        for (let round = 1; round <= 3; round++) {
+          const merchantOffer = parseFloat((Math.max(quote.min_price, quote.price - round * (quote.price - quote.min_price) / 3)).toFixed(2));
+          const buyerOffer    = parseFloat((Math.min(item.budget, quote.min_price + round * (item.budget - quote.min_price) / 3)).toFixed(2));
+          setChatHistory(prev => [...prev,
+            { sender: 'buyer',    message: `${item.icon} [${item.vendorId}] R${round}: offering $${buyerOffer.toFixed(2)}` },
+            { sender: 'merchant', message: `${item.icon} ${item.vendorId} R${round}: counter $${merchantOffer.toFixed(2)}` },
+          ]);
+          if (merchantOffer <= item.budget) { finalPrice = merchantOffer; break; }
+          await new Promise(r => setTimeout(r, 350));
+        }
+
+        addLog(`-> ${item.icon} ${item.vendorId}: settled $${finalPrice.toFixed(2)}`, 'success');
+        setCartProgress(prev => ({ ...prev, [item.vendorId]: 'settling' }));
+        return { ...item, quote, finalPrice, originalPrice: quote.price };
+      }));
+
+      // Step 4: Parallel VCC issuance + settlement
+      setCurrentStep(4);
+      setCurrentActivity('Issuing VCCs + settling all vendors in parallel...');
+      addLog('Step 4/4: Parallel VCC issuance + USDC settlement...', 'step');
+
+      const settled = await Promise.all(negotiated.map(async item => {
+        const cardRes = await fetch(`${BACKEND_URL}/card/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mandate_id: item.mandate_id, amount_limit: item.finalPrice, vendor_id: item.vendorId }),
+        });
+        const card = cardRes.ok ? await cardRes.json() : null;
+
+        const payRes = await fetch(`${BACKEND_URL}/pay/execute`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mandate_id: item.mandate_id, amount: item.finalPrice, merchant_id: item.vendorId }),
+        });
+
+        if (!payRes.ok) {
+          const err = await payRes.json();
+          addLog(`-> ${item.icon} ${item.vendorId}: FAILED — ${err.detail}`, 'danger');
+          setCartProgress(prev => ({ ...prev, [item.vendorId]: 'failed' }));
+          return { ...item, status: 'failed', card: null };
+        }
+
+        const outcome = await payRes.json();
+        setBalances(outcome.balances);
+        addLog(`-> ${item.icon} VCC ****${card?.card_number?.slice(-4)} · $${item.finalPrice.toFixed(2)} · frozen ↗`, 'success', outcome.explorer_url);
+        setCartProgress(prev => ({ ...prev, [item.vendorId]: 'settled' }));
+        return { ...item, status: 'settled', card, txHash: outcome.tx_hash, explorerUrl: outcome.explorer_url };
+      }));
+
+      setCartResults(settled);
+
+      const totalSpent = settled.filter(i => i.status === 'settled').reduce((s,i) => s + i.finalPrice, 0);
+      const totalSaved = settled.filter(i => i.status === 'settled').reduce((s,i) => s + (i.originalPrice - i.finalPrice), 0);
+      const nOk = settled.filter(i => i.status === 'settled').length;
+
+      setProtocolStep('TERMINATED');
+      setComplianceStatus('Fully Compliant');
+      setRoiMoneySaved(totalSaved);
+      setRoiTimeSaved('Parallel');
+      setRoiEfficiency('99.9%');
+      setCurrentActivity(`Cart complete — ${nOk}/${settled.length} vendors settled.`);
+
+      addLog(`🎉 CART SETTLED! ${nOk}/${settled.length} vendors · Total $${totalSpent.toFixed(2)} · Saved $${totalSaved.toFixed(2)}`, 'success');
+      addLog('[ACP] Multi-merchant session complete. All VCCs frozen.', 'success');
+
+    } catch (err) {
+      console.error(err);
+      addLog(`Cart error: ${err.message}`, 'danger');
+      setProtocolStep('FAILED');
+      setCurrentStep(-1);
+      setComplianceStatus('Error');
+    } finally {
+      setIsRunning(false);
+    }
+  };
+
   const triggerAgenticWorkflow = async (overrideAttempts = false) => {
+    if (USE_CASE_CONFIGS[activeUseCase]?.cartMode) return triggerCartWorkflow();
     if (isRunning && !overrideAttempts) return;
     setIsRunning(true);
     setCurrentStep(1);
@@ -798,6 +968,32 @@ function App() {
               Policy Setup
             </h2>
 
+            {currentConfig.cartMode ? (
+              <div className="cart-manifest">
+                <div className="cart-manifest-label">🛒 Cart Items</div>
+                {currentConfig.cartItems.map(item => (
+                  <div key={item.vendorId} className={`cart-manifest-row ${cartProgress[item.vendorId] || ''}`}>
+                    <span className="cart-manifest-item">
+                      <span>{item.icon}</span>
+                      <span>{item.productName}</span>
+                    </span>
+                    <span className="cart-manifest-right">
+                      <span className="cart-manifest-budget">${item.budget}</span>
+                      <span className="cart-manifest-status">
+                        {cartProgress[item.vendorId] === 'settled'  ? '✅' :
+                         cartProgress[item.vendorId] === 'settling' ? '⏳' :
+                         cartProgress[item.vendorId] === 'failed'   ? '❌' : '○'}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+                <div className="cart-manifest-total">
+                  <span>Total budget</span>
+                  <span>${currentConfig.cartItems.reduce((s,i) => s + i.budget, 0)}</span>
+                </div>
+              </div>
+            ) : (
+              <>
             <div className="form-group">
               <label className="form-label" htmlFor="vendor-select">Vendor / API Node</label>
               <select id="vendor-select" className="form-select" value={vendorId}
@@ -835,6 +1031,8 @@ function App() {
                 <option value="passive">Passive (Accept Ask)</option>
               </select>
             </div>
+              </>
+            )}
 
             <div className="form-group">
               <label className="form-label">Settlement Rail</label>
@@ -903,7 +1101,14 @@ function App() {
               ))}
             </div>
 
-            {currentStep === 3 && (
+            {currentStep === 3 && activeUseCase === 'cart' && (
+              <div className="action-info-box">
+                <h4>🛒 Parallel Negotiations Active</h4>
+                <p>3 vendor nodes negotiating simultaneously under shared ACP token · each capped by its own mandate</p>
+              </div>
+            )}
+
+            {currentStep === 3 && activeUseCase !== 'cart' && (
               <div className="action-info-box">
                 {activeUseCase === 'micropayment' ? (
                   <><h4>⚡ x.402 Pay-per-Call Active</h4>
@@ -917,6 +1122,7 @@ function App() {
                 )}
               </div>
             )}
+
 
             {agentCredential && (
               <div className="did-strip">
@@ -951,28 +1157,64 @@ function App() {
             </div>
           </div>
 
-          {/* Bargaining Dialogue */}
+          {/* Bargaining Dialogue / Cart Results */}
           <div className="glass-card feed-pane" aria-label="Bargaining dialogue">
-            <div className="panel-header">
-              <span>💬 Bargaining Dialogue</span>
-              <span style={{ fontSize: '0.67rem', color: '#64748b' }}>Secure x.402 Tunnel</span>
-            </div>
-            <div className="chat-box" role="log">
-              {chatHistory.length === 0 && (
-                <div className="chat-placeholder">
-                  Channel offline. Deploy agent to watch negotiation in real-time.
+            {cartResults.length > 0 && activeUseCase === 'cart' ? (
+              <>
+                <div className="panel-header">
+                  <span>🛒 Cart Settlement Results</span>
+                  <span style={{ fontSize: '0.67rem', color: '#64748b' }}>
+                    {cartResults.filter(i=>i.status==='settled').length}/{cartResults.length} settled
+                  </span>
                 </div>
-              )}
-              {chatHistory.map((chat, idx) => (
-                <div key={idx} className={`chat-bubble ${chat.sender}`}>
-                  <div className="bubble-sender">
-                    {chat.sender === 'buyer' ? '🤖 Buyer Agent' : `🏪 Vendor (${vendorId})`}
+                <div className="cart-results-table">
+                  {cartResults.map(item => (
+                    <div key={item.vendorId} className={`cart-result-row ${item.status}`}>
+                      <span className="cart-result-icon">{item.icon}</span>
+                      <span className="cart-result-name">{item.productName}</span>
+                      <span className="cart-result-price">${item.finalPrice?.toFixed(2)}</span>
+                      <span className="cart-result-save">
+                        {item.status === 'settled' ? `−$${(item.originalPrice - item.finalPrice).toFixed(2)}` : ''}
+                      </span>
+                      <span className="cart-result-status">
+                        {item.status === 'settled' ? '✅' : '❌'}
+                        {item.explorerUrl && <a href={item.explorerUrl} target="_blank" rel="noopener noreferrer" className="tx-link"> ↗</a>}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="cart-result-total">
+                    <span>Total</span>
+                    <span>${cartResults.filter(i=>i.status==='settled').reduce((s,i)=>s+i.finalPrice,0).toFixed(2)}</span>
+                    <span className="text-success">
+                      −${cartResults.filter(i=>i.status==='settled').reduce((s,i)=>s+(i.originalPrice-i.finalPrice),0).toFixed(2)} saved
+                    </span>
                   </div>
-                  <div>{chat.message}</div>
                 </div>
-              ))}
-              <div ref={chatEndRef} />
-            </div>
+              </>
+            ) : (
+              <>
+                <div className="panel-header">
+                  <span>💬 Bargaining Dialogue</span>
+                  <span style={{ fontSize: '0.67rem', color: '#64748b' }}>Secure x.402 Tunnel</span>
+                </div>
+                <div className="chat-box" role="log">
+                  {chatHistory.length === 0 && (
+                    <div className="chat-placeholder">
+                      Channel offline. Deploy agent to watch negotiation in real-time.
+                    </div>
+                  )}
+                  {chatHistory.map((chat, idx) => (
+                    <div key={idx} className={`chat-bubble ${chat.sender}`}>
+                      <div className="bubble-sender">
+                        {chat.sender === 'buyer' ? '🤖 Buyer Agent' : `🏪 Vendor (${vendorId})`}
+                      </div>
+                      <div>{chat.message}</div>
+                    </div>
+                  ))}
+                  <div ref={chatEndRef} />
+                </div>
+              </>
+            )}
           </div>
         </main>
 
@@ -997,7 +1239,24 @@ function App() {
             </div>
           </div>
 
-          {/* VCC Card */}
+          {/* VCC Card / Cart Summary */}
+          {currentConfig.cartMode && cartResults.length > 0 ? (
+            <div className="virtual-card-panel">
+              <div className="vcc-header">
+                <span>Cart VCCs — {cartResults.filter(i=>i.status==='settled').length} Issued</span>
+                <span className="card-shield-badge frozen">All Frozen</span>
+              </div>
+              {cartResults.map(item => (
+                <div key={item.vendorId} className={`cart-vcc-row ${item.status}`}>
+                  <span>{item.icon} {item.vendorId}</span>
+                  <span>${item.finalPrice?.toFixed(2)}</span>
+                  <span className={item.status === 'settled' ? 'text-success' : 'text-danger'} style={{fontSize:'0.72rem',fontWeight:700}}>
+                    {item.status === 'settled' ? '🔒 Frozen' : '❌ Failed'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className="virtual-card-panel">
             <div className="vcc-header">
               <span>Virtual Debit Card</span>
@@ -1044,6 +1303,7 @@ function App() {
               </div>
             )}
           </div>
+          )}
 
           {/* ROI Metrics */}
           <div className="roi-grid">

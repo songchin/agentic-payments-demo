@@ -125,6 +125,11 @@ const QUOTES = {
   ev_charging:        { name: 'EV Charge Top-up (30 kWh)',                price:  18.50, min_price:  18.50, rating: 4.7 },
   iot_bandwidth:      { name: 'IoT Bandwidth Package (1 GB)',             price:  12.00, min_price:  12.00, rating: 4.6 },
   custom_vendor:      { name: 'Custom API License',                       price: 480.00, min_price: 420.00, rating: 4.2 },
+
+  // Multi-merchant cart (Taco Night)
+  taco_protein:       { name: 'Carne Asada (2 lbs)',                       price:  22.00, min_price:  16.00, rating: 4.8 },
+  taco_produce:       { name: 'Tortillas + Salsa Kit',                     price:  14.50, min_price:  10.00, rating: 4.7 },
+  taco_dairy:         { name: 'Cheese + Sour Cream Bundle',                price:  11.50, min_price:   8.50, rating: 4.6 },
 }
 
 // ── Express app ───────────────────────────────────────────────────────────────
