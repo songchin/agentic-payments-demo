@@ -1,112 +1,207 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 import ProtocolBar from './components/ProtocolBar';
+import UseCaseSelector from './components/UseCaseSelector';
 
 const BACKEND_URL = `http://${window.location.hostname}:3001`;
 
 const USE_CASE_CONFIGS = {
-  shopping: {
-    id: 'shopping',
-    icon: '🛍️',
-    title: 'Autonomous Shopping & Deal Hunting',
-    desc: 'The agent searches online catalogs, counters initial quotes, and issues a Virtual Card (VCC) to secure Father\'s Day gifts under budget.',
-    defaultVendor: 'shopify_mock',
-    vendors: [
-      { id: 'shopify_mock', name: 'Shopify Merchant Node (Ask: $115.00)' },
-      { id: 'amazon_mock', name: 'Amazon Seller Node (Ask: $110.00)' },
-      { id: 'custom_vendor', name: 'Custom Retailer Node' }
+
+  // ── Consumer ─────────────────────────────────────────────────────────────────
+  concert: {
+    id: 'concert', icon: '🎟️', title: 'Concert & Event Tickets',
+    tags: ['Consumer', 'Time-sensitive', 'A2A'],
+    desc: 'Fan agent monitors multiple ticket platform nodes simultaneously, auto-buys at first compliant price, and blocks scalper listings via mandate.',
+    why: 'StubHub processes $5B/yr in resale tickets where prices spike 300%+ within seconds of drop. A fan\'s AI agent monitors multiple platform nodes simultaneously, auto-buys at first compliant price, and enforces a face-value-relative cap — no refresh-camping required.',
+    realWorld: 'Coldplay MSG show drops. Fan agent monitors Ticketmaster, StubHub, and SeatGeek nodes in parallel. Face value $85. Mandate: $150 max, aggressive strategy. Grabs first seat under $120 before secondary market spikes. HITL fires if any node quotes above $110 (130% of face).',
+    agentFlow: [
+      '🤖 Fan Agent → [x.402 live watch] → 🏪 Ticketmaster / StubHub / SeatGeek',
+      '🏪 Nodes → [real-time price feed] → 🤖 Fan Agent',
+      '🔐 USDC mandate: $150 cap · aggressive strategy',
+      '🤖 Grabs first listing under cap before scalper bots',
+      '💳 Single-use VCC locked to winning node',
+      '👤 HITL gate if resale > 130% face value',
     ],
-    defaultProduct: 'Braun Series 9 Electric Shaver',
-    defaultBudget: 100,
-    defaultHitl: 90,
-    defaultStrategy: 'aggressive'
-  },
-  concierge: {
-    id: 'concierge',
-    icon: '👗',
-    title: 'Visual Styling & Concierge',
-    desc: 'The agent scrapes high-end retailer inventory, verifies outfit sizes, and coordinates styling purchases using single-use cards.',
-    defaultVendor: 'luxury_scrape',
+    stats: { settlementTime: '< 2s', humanTouchpoints: 1, saving: '~40% vs peak resale' },
+    defaultVendor: 'ticketmaster_node',
     vendors: [
-      { id: 'luxury_scrape', name: 'Luxury Concierge Scrape Node (Ask: $520.00)' },
-      { id: 'nordstrom_mock', name: 'Nordstrom Retail Tuxedo Node (Ask: $540.00)' },
-      { id: 'custom_vendor', name: 'Custom Stylist Node' }
+      { id: 'ticketmaster_node', name: 'Ticketmaster Node (Face: $85.00)' },
+      { id: 'stubhub_node',      name: 'StubHub Reseller Node (Ask: $128.00)' },
+      { id: 'seatgeek_node',     name: 'SeatGeek Marketplace (Ask: $115.00)' },
     ],
-    defaultProduct: 'Hugo Boss Gala Suit & Tie Package',
-    defaultBudget: 500,
-    defaultHitl: 450,
-    defaultStrategy: 'moderate'
+    defaultProduct: 'Coldplay — MSG Show (Floor Section)',
+    defaultBudget: 150, defaultHitl: 110, defaultStrategy: 'aggressive',
   },
-  replenishment: {
-    id: 'replenishment',
-    icon: '☕',
-    title: 'Automated Replenishment & Subscriptions',
-    desc: 'Household beans or detergent usage monitors automatically trigger procurement bids. VCC handles checkout securely.',
-    defaultVendor: 'adyen_subscription',
+
+  luxury: {
+    id: 'luxury', icon: '💎', title: 'Luxury Goods Marketplace',
+    tags: ['Consumer', 'Escrow', 'Auth-gated'],
+    desc: 'Collector agent verifies provenance hash before committing. VCC issued as escrow — locked to seller, frozen until authenticated delivery confirmed.',
+    why: '$50B in luxury goods are counterfeited annually. AI buyer agent verifies provenance NFT hashes, seller DID credentials, and condition reports before committing any funds. Escrow VCC only activates on authenticated delivery — eliminating counterfeit risk and 14-day wire settlement delays.',
+    realWorld: 'Collector agent searches Chrono24 and 1stDibs nodes for a Rolex Daytona. Each listing\'s provenance hash and dealer DID score verified before negotiating. VCC issued to winning node but held escrow — released only when courier agent confirms delivery and condition match.',
+    agentFlow: [
+      '🤖 Buyer Agent → [browse + provenance verify] → 🏪 Dealer Nodes',
+      '🏪 Nodes → [provenance hash + DID credential] → 🤖 Agent verifies',
+      '🔐 USDC.approve() escrow amount to mandate',
+      '🤖 Bargaining loop — negotiates below ask',
+      '💳 VCC issued (vendor-locked, escrow hold)',
+      '👤 Owner HITL if negotiated price > threshold',
+    ],
+    stats: { settlementTime: 'Escrow hold', humanTouchpoints: 1, saving: '8-15% below ask' },
+    defaultVendor: 'chrono24_node',
     vendors: [
-      { id: 'adyen_subscription', name: 'Adyen Subscription Bidding Node (Ask: $110.00)' },
-      { id: 'stripe_billing', name: 'Stripe Auto-reorder Espresso Node (Ask: $105.00)' },
-      { id: 'custom_vendor', name: 'Custom Supply Node' }
+      { id: 'chrono24_node',  name: 'Chrono24 Dealer Node (Ask: $9,200)' },
+      { id: 'firstdibs_node', name: '1stDibs Certified Node (Ask: $8,800)' },
+      { id: 'custom_vendor',  name: 'Private Seller Node' },
     ],
-    defaultProduct: 'Organic Espresso Beans (3x 1kg Bundle)',
-    defaultBudget: 95,
-    defaultHitl: 80,
-    defaultStrategy: 'aggressive'
+    defaultProduct: 'Rolex Daytona ref. 116500LN (Stainless)',
+    defaultBudget: 8000, defaultHitl: 7000, defaultStrategy: 'moderate',
   },
-  b2b: {
-    id: 'b2b',
-    icon: '🛡️',
-    title: 'B2B Procurement & Governance',
-    desc: 'Agent-driven software and infrastructure provisioning governed by strict cryptographic expense caps and policy approvals.',
-    defaultVendor: 'aws_mock',
+
+  cart: {
+    id: 'cart', icon: '🛒', title: 'Multi-Merchant Cart Aggregation',
+    tags: ['Consumer', 'Parallel', 'ACP'],
+    desc: 'Single agent intent fans out to 3 vendor nodes in parallel under a shared ACP token. Each runs its own mandate, negotiation, and VCC settlement simultaneously.',
+    why: 'A single human intent ("buy ingredients for taco night") maps to purchases across multiple vendors with different pricing, APIs, and payment rails. An ACP-token-coordinated agent fans out, negotiates each independently, and settles all in parallel — one intent, N settlements, zero manual carts.',
+    realWorld: 'Buyer says "taco night for 6." Agent simultaneously negotiates carne asada with butcher node, tortillas + salsa with produce node, cheese + sour cream with dairy node. Three parallel mandates, three VCCs frozen on settlement. Total trip: < 15 seconds.',
+    agentFlow: [
+      '🤖 Orchestrator → [ACP token init] → shared mandate context',
+      '🤖 Agent ×3 → [parallel x.402 RFQ] → 🥩 🌮 🧀 Vendor Nodes',
+      '🔐 3× USDC.approve() in parallel (one per vendor)',
+      '🤖 3× quick negotiation loops running simultaneously',
+      '💳 3× VCCs issued + frozen on settlement',
+    ],
+    stats: { settlementTime: '< 15s total', humanTouchpoints: 0, saving: 'vs manual multi-cart' },
+    cartMode: true,
+    cartItems: [
+      { vendorId: 'taco_protein', productName: 'Carne Asada (2 lbs)',        budget: 22, hitl: 20, strategy: 'aggressive', icon: '🥩' },
+      { vendorId: 'taco_produce', productName: 'Tortillas + Salsa Kit',      budget: 15, hitl: 13, strategy: 'moderate',   icon: '🌮' },
+      { vendorId: 'taco_dairy',   productName: 'Cheese + Sour Cream Bundle', budget: 12, hitl: 10, strategy: 'passive',    icon: '🧀' },
+    ],
+    defaultVendor: 'taco_protein',
+    vendors: [{ id: 'taco_protein', name: 'Taco Night Bundle (3 vendors)' }],
+    defaultProduct: 'Taco Night Bundle', defaultBudget: 49, defaultHitl: 40, defaultStrategy: 'aggressive',
+  },
+
+  // ── B2B / Enterprise ─────────────────────────────────────────────────────────
+  'supply-chain': {
+    id: 'supply-chain', icon: '🏭', title: 'Supply Chain Procurement',
+    tags: ['B2B', 'A2A', 'Cross-border'],
+    desc: 'Manufacturer procurement agent negotiates with competing supplier nodes, auto-settles cheapest compliant bid via USDC mandate.',
+    why: 'Global procurement cycles average 42 days and cost 3-5% of contract value in admin overhead. AI agents negotiate 24/7 across time zones, settle instantly via programmable USDC mandates — zero wire transfer delay, full on-chain audit trail.',
+    realWorld: 'Semiconductor manufacturer\'s procurement AI bids across 3 supplier nodes (Taiwan, Korea, Mexico) for PCB components. $450 spend cap mandate, aggressive strategy. On-chain approve() enforces limit. CFO auto-notified if negotiated price > $400.',
+    agentFlow: [
+      '🤖 Procurement Agent → [x.402 RFQ] → 🏪 Supplier A / B / C',
+      '🏪 Nodes → [quotes + min prices] → 🤖 Agent',
+      '🔐 USDC.approve() locks mandate cap on-chain',
+      '🤖 10-round bargaining loop → lowest compliant bid wins',
+      '💸 transferFrom() settles USDC on Base',
+      '👤 CFO HITL gate if price > threshold',
+    ],
+    stats: { settlementTime: '< 8s', humanTouchpoints: 1, saving: '12-18% vs initial ask' },
+    defaultVendor: 'supplier_a',
     vendors: [
-      { id: 'aws_mock', name: 'AWS Mock Infrastructure (Ask: $490.00)' },
-      { id: 'openai_mock', name: 'OpenAI Mock API Tokens (Ask: $350.00)' },
-      { id: 'salesforce_mock', name: 'Salesforce Mock Seats (Ask: $600.00)' },
-      { id: 'custom_vendor', name: 'Custom License Node' }
+      { id: 'supplier_a', name: 'Supplier Node A — Taiwan (Ask: $490.00)' },
+      { id: 'supplier_b', name: 'Supplier Node B — Korea (Ask: $470.00)' },
+      { id: 'supplier_c', name: 'Supplier Node C — Mexico (Ask: $460.00)' },
     ],
-    defaultProduct: 'AWS Cloud Instance (t3.xlarge)',
-    defaultBudget: 450,
-    defaultHitl: 400,
-    defaultStrategy: 'aggressive'
+    defaultProduct: 'PCB Components Batch (10,000 units)',
+    defaultBudget: 450, defaultHitl: 400, defaultStrategy: 'aggressive',
   },
-  micropayment: {
-    id: 'micropayment',
-    icon: '⚡',
-    title: 'API Micropayments (x.402)',
-    desc: 'Agent pays for premium data API calls inline using the x.402 HTTP protocol — server returns 402 Payment Required, agent signs USDC proof on Base, data is delivered.',
-    defaultVendor: 'market_data_api',
+
+  'corporate-travel': {
+    id: 'corporate-travel', icon: '✈️', title: 'Corporate Travel Management',
+    tags: ['Corporate', 'B2B', 'Policy-governed'],
+    desc: 'Employee travel agent negotiates with airline and hotel booking nodes within company policy mandate. Manager approval auto-triggers for overages.',
+    why: 'Corporate T&E averages 12% overspend against policy. AI travel agent knows company mandate parameters, negotiates rates directly with airline and hotel nodes, and auto-flags overages before charging — eliminating manual expense reconciliation entirely.',
+    realWorld: 'SF→NYC quarterly review trip. Travel agent queries United and Delta nodes for best fare under $600 policy cap. Negotiates direct vs. connecting. Queries Marriott node for $250/night max. Auto-approves both. Flags upgrade request to manager.',
+    agentFlow: [
+      '🤖 Travel Agent → [x.402 availability query] → ✈️ Airline Nodes',
+      '🤖 Travel Agent → [x.402 rate query] → 🏨 Hotel Nodes',
+      '🔐 Mandate: $600 flight cap + $250/night hotel cap',
+      '🤖 Negotiates best rate within policy mandate',
+      '💳 Separate VCC per vendor, policy-locked',
+      '👤 Manager HITL for upgrades or overages',
+    ],
+    stats: { settlementTime: '< 5s', humanTouchpoints: 1, saving: '12% vs avg booking' },
+    defaultVendor: 'airline_node',
     vendors: [
-      { id: 'market_data_api', name: 'Market Data API Node ($0.005/call)' },
-      { id: 'ai_inference_api', name: 'AI Inference API Node ($0.01/call)' },
-      { id: 'custom_vendor', name: 'Custom API Node' }
+      { id: 'airline_node',  name: 'United Airlines Node (Ask: $620.00)' },
+      { id: 'hotel_node',    name: 'Marriott Hotel Node (Ask: $275/night × 2)' },
+      { id: 'custom_vendor', name: 'Custom Travel Node' },
     ],
-    defaultProduct: 'Real-time Market Data Feed',
-    defaultBudget: 5,
-    defaultHitl: 4.5,
-    defaultStrategy: 'passive'
+    defaultProduct: 'SFO→JFK Economy + 2 nights Midtown',
+    defaultBudget: 600, defaultHitl: 550, defaultStrategy: 'moderate',
   },
-  iot: {
-    id: 'iot',
-    icon: '🔌',
-    title: 'IoT Device Payments',
-    desc: 'Smart device autonomously tops up energy or bandwidth when thresholds are crossed — pure M2M, no human at the point of transaction.',
-    defaultVendor: 'ev_charging',
+
+  healthcare: {
+    id: 'healthcare', icon: '🏥', title: 'Healthcare Claims Processing',
+    tags: ['B2B', 'A2A', 'Compliance'],
+    desc: 'Insurance agent auto-adjudicates claim with hospital billing agent, settles approved amount instantly via VCC. Eliminates 30-day payment cycles.',
+    why: 'US healthcare loses $300B/yr to claims processing friction with an average 30-day payment cycle. AI insurance agent reads the EOB, cross-checks against policy mandate, negotiates any disputed line items directly with the hospital billing agent, and settles same-day.',
+    realWorld: 'Patient\'s insurer AI adjudicates $485 ER claim from Memorial Hospital billing node. Policy covers 80% after deductible. Agent negotiates the 20% co-pay line item. Settles $388 approved amount directly to provider. Patient auto-notified.',
+    agentFlow: [
+      '🏥 Hospital Billing Agent → [claim EDI submission] → 🤖 Insurance Agent',
+      '🤖 Insurance Agent → [policy rules engine] → adjudication decision',
+      '🔐 Mandate: approved amount cap',
+      '🤖 Negotiates disputed line items',
+      '💳 VCC issued to hospital, locked to claim ID',
+      '👤 HITL if claim triggers exception rule',
+    ],
+    stats: { settlementTime: 'Same-day', humanTouchpoints: 0, saving: 'Eliminates 30-day cycle' },
+    defaultVendor: 'hospital_billing',
     vendors: [
-      { id: 'ev_charging', name: 'EV Charging Station Node ($18.50)' },
-      { id: 'iot_bandwidth', name: 'IoT Bandwidth Provider Node ($12.00)' },
-      { id: 'custom_vendor', name: 'Custom Device Node' }
+      { id: 'hospital_billing', name: 'Memorial Hospital Billing (Claim: $485.00)' },
+      { id: 'clinic_billing',   name: 'Urgent Care Clinic (Claim: $320.00)' },
+      { id: 'custom_vendor',    name: 'Custom Provider Node' },
     ],
-    defaultProduct: 'EV Charge Top-up (30 kWh)',
-    defaultBudget: 20,
-    defaultHitl: 25,
-    defaultStrategy: 'passive'
+    defaultProduct: 'ER Visit — Claim #CLM-2025-8847',
+    defaultBudget: 450, defaultHitl: 400, defaultStrategy: 'moderate',
   },
+
+  freight: {
+    id: 'freight', icon: '📦', title: 'Freight & Logistics Bidding',
+    tags: ['B2B', 'A2A', 'Reverse-auction'],
+    desc: 'Shipper agent posts load requirements. Carrier agents bid competitively. Agent auto-awards lowest compliant bid and settles via USDC mandate.',
+    why: 'Freight spot market moves $800B/yr. Manual broker calls average 4 hours per load booking. AI shipper agent broadcasts RFQ to carrier network, evaluates bids by price + ETA + reliability score, and auto-awards within seconds — no brokers.',
+    realWorld: 'Electronics manufacturer needs Chicago→Miami LTL shipment. Shipper agent broadcasts to Flexport, Convoy, and Echo Global nodes. Evaluates competing bids on price + transit + carrier rating. Auto-awards Convoy at $1,850 vs $2,200 initial ask.',
+    agentFlow: [
+      '🤖 Shipper Agent → [x.402 RFQ broadcast] → 📦 Carrier Nodes',
+      '📦 Carrier Nodes → [competing bids] → 🤖 Shipper Agent',
+      '🔐 Mandate: max freight budget cap',
+      '🤖 Scores bids: price × ETA × reliability rating',
+      '💸 USDC settles to winning carrier wallet',
+      '👤 HITL if all bids exceed mandate cap',
+    ],
+    stats: { settlementTime: '< 10s', humanTouchpoints: 1, saving: '15-22% vs manual broker' },
+    defaultVendor: 'flexport_node',
+    vendors: [
+      { id: 'flexport_node', name: 'Flexport Carrier Node (Ask: $2,200)' },
+      { id: 'convoy_node',   name: 'Convoy Carrier Node (Ask: $1,950)' },
+      { id: 'echo_node',     name: 'Echo Global Node (Ask: $2,100)' },
+    ],
+    defaultProduct: 'LTL Shipment — Chicago to Miami (800 lbs)',
+    defaultBudget: 1900, defaultHitl: 1700, defaultStrategy: 'aggressive',
+  },
+
+  // ── Infrastructure · A2A ──────────────────────────────────────────────────────
   'micro-compute': {
     id: 'micro-compute',
     icon: '🧠',
     title: 'AI Services Marketplace (A2A)',
-    desc: 'Orchestrator AI agent breaks a research task into sub-tasks and dispatches each to specialist sub-agents — Search, Summarize, Classify, Translate, Embed. Each sub-agent charges $0.0001/task via native machine wallets. Pure A2A micropayment stream.',
+    tags: ['A2A', 'x.402', 'MCP', 'Sub-penny'],
+    desc: 'Orchestrator AI agent breaks a research task into sub-tasks and dispatches each to specialist sub-agents. Each charges $0.0001/task via native machine wallets. Pure agent-to-agent micropayment stream.',
+    why: 'AI multi-agent workflows need a payment primitive that works at machine speed and sub-penny scale. The x.402 protocol + USDC enables every sub-agent call to carry its own payment proof — no invoicing, no escrow delay, no human approval. The orchestrator pays exactly for what it consumes.',
+    realWorld: 'Research orchestrator breaks "Analyze AI payments market" into 8 sub-tasks: 3 SearchAgent calls, 2 SummarizeAgent calls, 1 ClassifyAgent, 1 TranslateAgent, 1 EmbedAgent. Each charged $0.0001 USDC on task completion. Total cost: $0.0008.',
+    agentFlow: [
+      '🧠 Orchestrator → [blanket mandate $0.001] → USDC.approve()',
+      '🧠 Orchestrator → [MCP dispatch] → 🔍 SearchAgent ×3',
+      '🔍 SearchAgent → [result + $0.0001 charge] → 🧠 Orchestrator',
+      '🧠 Orchestrator → [MCP dispatch] → 📝 SummarizeAgent ×2',
+      '🧠 → 🏷️ ClassifyAgent · 🌐 TranslateAgent · ⚡ EmbedAgent',
+      '🧠 Aggregates all outputs → delivers final report',
+    ],
+    stats: { settlementTime: '< 1s/task', humanTouchpoints: 0, saving: '$0.0001/task vs $0.01 API avg' },
     micropaymentMode: 'mcp',
     subAgents: [
       { id: 'search-agent',    name: 'SearchAgent',    icon: '🔍', task: 'semantic search',    rate: 0.0001 },
@@ -122,33 +217,39 @@ const USE_CASE_CONFIGS = {
     defaultHitl: 0.0009,
     defaultStrategy: 'passive',
   },
-  cart: {
-    id: 'cart',
-    icon: '🛒',
-    title: 'Multi-Merchant Cart Aggregation',
-    desc: 'Single agent intent fans out to 3 vendor nodes in parallel under a shared ACP token. Each runs its own mandate, negotiation, and VCC settlement simultaneously — aggregated into one cart result.',
-    cartMode: true,
-    cartItems: [
-      { vendorId: 'taco_protein', productName: 'Carne Asada (2 lbs)',       budget: 22, hitl: 20, strategy: 'aggressive', icon: '🥩' },
-      { vendorId: 'taco_produce', productName: 'Tortillas + Salsa Kit',     budget: 15, hitl: 13, strategy: 'moderate',   icon: '🌮' },
-      { vendorId: 'taco_dairy',   productName: 'Cheese + Sour Cream Bundle',budget: 12, hitl: 10, strategy: 'passive',    icon: '🧀' },
+  micropayment: {
+    id: 'micropayment', icon: '⚡', title: 'API Micropayments (x.402)',
+    tags: ['x.402', 'M2M', 'Per-call'],
+    desc: 'Agent pays for premium API calls inline via x.402 — server returns 402 Payment Required, agent signs USDC proof on Base, data delivered inline.',
+    why: 'APIs that charge per-call have no good machine-native payment rail. x.402 embeds a USDC micropayment directly into the HTTP exchange — no API keys, no invoicing, no subscriptions. The server only delivers data after on-chain payment proof is verified in-flight.',
+    realWorld: 'Agent calls a premium market data API 5 times. Each request receives a 402 Payment Required with a USDC requirement. Agent signs an ERC-3009 transferWithAuthorization for $0.005, attaches as X-Payment header. Data delivered inline per verified proof. 5 calls = $0.025 total.',
+    agentFlow: [
+      '🤖 Agent → [GET /api/data HTTP/1.1] → 🏪 API Node',
+      '🏪 API Node → [402 Payment Required · USDC $0.005] → 🤖 Agent',
+      '🤖 Agent signs ERC-3009 transferWithAuthorization on Base',
+      '🤖 → [X-Payment: signed USDC proof header] → 🏪 API Node',
+      '🏪 Node verifies signature → [200 OK + data payload] → 🤖',
+      'Repeat ×5 · Total: $0.025 USDC',
     ],
-    defaultVendor: 'taco_protein',
-    vendors: [{ id: 'taco_protein', name: 'Taco Night Bundle (3 vendors)' }],
-    defaultProduct: 'Taco Night Bundle',
-    defaultBudget: 49,
-    defaultHitl: 40,
-    defaultStrategy: 'aggressive',
-  }
+    stats: { settlementTime: '< 1s/call', humanTouchpoints: 0, saving: 'vs $0.05/call API avg' },
+    defaultVendor: 'market_data_api',
+    vendors: [
+      { id: 'market_data_api', name: 'Market Data API Node ($0.005/call)' },
+      { id: 'ai_inference_api', name: 'AI Inference API Node ($0.01/call)' },
+      { id: 'custom_vendor', name: 'Custom API Node' },
+    ],
+    defaultProduct: 'Real-time Market Data Feed',
+    defaultBudget: 5, defaultHitl: 4.5, defaultStrategy: 'passive',
+  },
 };
 
 function App() {
   // Use Case Selector State
-  const [activeUseCase, setActiveUseCase] = useState('b2b');
+  const [activeUseCase, setActiveUseCase] = useState('supply-chain');
 
   // Configurable Mandate & Policy States
-  const [vendorId, setVendorId] = useState('aws_mock');
-  const [productName, setProductName] = useState('AWS Cloud Instance (t3.xlarge)');
+  const [vendorId, setVendorId] = useState('supplier_a');
+  const [productName, setProductName] = useState('PCB Components Batch (10,000 units)');
   const [maxBudget, setMaxBudget] = useState(450);
   const [strategy, setStrategy] = useState('aggressive');
   const [hitlThreshold, setHitlThreshold] = useState(400);
@@ -1179,36 +1280,23 @@ function App() {
         </div>
       </header>
 
-      {/* ── Use Case Tabs ── */}
-      <nav className="usecase-tabs" aria-label="Use case selector">
-        {Object.values(USE_CASE_CONFIGS).map((config) => (
-          <button
-            key={config.id}
-            id={`tab-usecase-${config.id}`}
-            className={`usecase-tab ${activeUseCase === config.id ? 'active' : ''}`}
-            onClick={() => setActiveUseCase(config.id)}
-            disabled={isRunning}
-          >
-            <span>{config.icon}</span>
-            {config.title}
-          </button>
-        ))}
-      </nav>
+      {/* ── Use Case Selector (dropdown + info card) ── */}
+      <UseCaseSelector
+        configs={USE_CASE_CONFIGS}
+        activeId={activeUseCase}
+        onChange={setActiveUseCase}
+        disabled={isRunning}
+      />
 
-      {/* ── Mission Bar ── */}
-      <div className="mission-bar">
-        <span className="mission-icon">{currentConfig.icon}</span>
-        <div>
-          <span className="mission-label">Mission</span>
-          <span className="mission-text">{currentConfig.desc}</span>
-        </div>
-        {isRunning && (
+      {/* ── Activity pill (shows during run) ── */}
+      {isRunning && (
+        <div className="mission-bar" style={{ marginBottom: '0.5rem' }}>
           <div className="activity-pill">
             <span className="activity-dot" />
             {currentActivity}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* ── 3-Column Workspace ── */}
       <div className="workspace">

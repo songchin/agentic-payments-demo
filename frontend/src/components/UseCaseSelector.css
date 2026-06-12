@@ -1,0 +1,300 @@
+.ucs-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+  flex-shrink: 0;
+}
+
+/* ── Trigger button ── */
+.ucs-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.55rem 0.9rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s;
+  font-family: inherit;
+}
+
+.ucs-trigger:hover:not(.disabled) {
+  border-color: var(--border-strong);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.ucs-trigger.open {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.ucs-trigger.disabled { opacity: 0.55; cursor: not-allowed; }
+
+.ucs-trigger-icon { font-size: 1.15rem; flex-shrink: 0; }
+
+.ucs-trigger-title {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ucs-trigger-right {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.ucs-chevron {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  transition: transform 0.18s;
+  margin-left: 0.1rem;
+}
+
+.ucs-chevron.open { transform: rotate(180deg); }
+
+/* ── Tags ── */
+.ucs-tag {
+  display: inline-flex;
+  padding: 0.12rem 0.45rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.ucs-tag.small {
+  font-size: 0.58rem;
+  padding: 0.1rem 0.35rem;
+}
+
+/* ── Dropdown list ── */
+.ucs-dropdown {
+  position: absolute;
+  top: calc(100% - 0.1rem);
+  left: 0; right: 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+  z-index: 200;
+  overflow: hidden;
+  animation: slideIn 0.15s ease-out;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.ucs-group { padding: 0.35rem 0; }
+.ucs-group + .ucs-group { border-top: 1px solid var(--border); }
+
+.ucs-group-label {
+  padding: 0.3rem 0.85rem;
+  font-size: 0.63rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.ucs-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.5rem 0.85rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s;
+  font-family: inherit;
+}
+
+.ucs-option:hover { background: var(--bg-subtle); }
+.ucs-option.active { background: var(--primary-light); }
+
+.ucs-opt-icon { font-size: 1rem; flex-shrink: 0; }
+
+.ucs-opt-title {
+  flex: 1;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ucs-option.active .ucs-opt-title { color: var(--primary); }
+
+.ucs-opt-tags { display: flex; gap: 0.25rem; flex-shrink: 0; }
+
+/* ── Info card ── */
+.ucs-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  animation: slideIn 0.2s ease-out;
+}
+
+.ucs-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.ucs-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.ucs-card-icon { font-size: 1rem; flex-shrink: 0; }
+
+.ucs-card-title > span:nth-child(2) {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ucs-card-tags {
+  display: flex;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.ucs-toggle {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 0.5rem;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+
+.ucs-toggle:hover { background: var(--bg-subtle); border-color: var(--border-strong); }
+
+.ucs-card-body {
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* ── Sections ── */
+.ucs-section { display: flex; flex-direction: column; gap: 0.3rem; }
+
+.ucs-section-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--primary);
+}
+
+.ucs-text {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.ucs-example {
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-subtle);
+  border-left: 2px solid var(--primary);
+  border-radius: 0 6px 6px 0;
+  color: var(--text-primary);
+  font-style: italic;
+}
+
+/* ── Agent flow ── */
+.ucs-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.ucs-flow-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.ucs-flow-num {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  border: 1px solid rgba(99,102,241,0.25);
+  color: var(--primary);
+  font-size: 0.6rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+/* ── Stats row ── */
+.ucs-stats {
+  display: flex;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.ucs-stat {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 0.2rem 0.65rem;
+}
+
+.ucs-stat span:first-child { font-size: 0.82rem; }

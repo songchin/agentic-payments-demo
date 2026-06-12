@@ -127,6 +127,33 @@ const QUOTES = {
   iot_bandwidth:      { name: 'IoT Bandwidth Package (1 GB)',             price:  12.00, min_price:  12.00, rating: 4.6 },
   custom_vendor:      { name: 'Custom API License',                       price: 480.00, min_price: 420.00, rating: 4.2 },
 
+  // Concert & Event Tickets
+  ticketmaster_node: { name: 'Coldplay MSG — Ticketmaster (Face: $85)',    price: 115.00, min_price:  85.00, rating: 4.5 },
+  stubhub_node:      { name: 'Coldplay MSG — StubHub Reseller (Ask: $128)',  price: 128.00, min_price: 105.00, rating: 4.3 },
+  seatgeek_node:     { name: 'Coldplay MSG — SeatGeek (Ask: $115)',          price: 115.00, min_price:  95.00, rating: 4.4 },
+
+  // Luxury Goods Marketplace
+  chrono24_node:     { name: 'Rolex Daytona 116500LN — Chrono24',           price: 9200.00, min_price: 8200.00, rating: 4.9 },
+  firstdibs_node:    { name: 'Rolex Daytona 116500LN — 1stDibs',            price: 8800.00, min_price: 7800.00, rating: 4.8 },
+
+  // Supply Chain Procurement
+  supplier_a:        { name: 'PCB Components — Supplier Node A (Taiwan)',    price:  490.00, min_price:  420.00, rating: 4.7 },
+  supplier_b:        { name: 'PCB Components — Supplier Node B (Korea)',     price:  470.00, min_price:  405.00, rating: 4.8 },
+  supplier_c:        { name: 'PCB Components — Supplier Node C (Mexico)',    price:  460.00, min_price:  395.00, rating: 4.6 },
+
+  // Corporate Travel
+  airline_node:      { name: 'SFO→JFK — United Airlines Node',              price:  620.00, min_price:  540.00, rating: 4.5 },
+  hotel_node:        { name: 'NYC Marriott — Hotel Booking Node (2 nights)', price:  550.00, min_price:  480.00, rating: 4.6 },
+
+  // Healthcare Claims
+  hospital_billing:  { name: 'ER Visit Claim #CLM-2025-8847',               price:  485.00, min_price:  388.00, rating: 4.7 },
+  clinic_billing:    { name: 'Urgent Care Clinic Claim #CLM-2025-9201',     price:  320.00, min_price:  256.00, rating: 4.8 },
+
+  // Freight & Logistics
+  flexport_node:     { name: 'CHI→MIA LTL — Flexport Carrier Node',         price: 2200.00, min_price: 1900.00, rating: 4.8 },
+  convoy_node:       { name: 'CHI→MIA LTL — Convoy Carrier Node',           price: 1950.00, min_price: 1700.00, rating: 4.7 },
+  echo_node:         { name: 'CHI→MIA LTL — Echo Global Node',              price: 2100.00, min_price: 1850.00, rating: 4.6 },
+
   // MCP sub-agents (micro-compute marketplace)
   'search-agent':    { name: 'SearchAgent (semantic search)',    price: 0.0001, min_price: 0.0001, rating: 4.9 },
   'summarize-agent': { name: 'SummarizeAgent (summarization)',   price: 0.0001, min_price: 0.0001, rating: 4.8 },
