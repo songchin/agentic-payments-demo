@@ -1128,6 +1128,57 @@
 .compliance-tag.neutral { background: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary); }
 
 /* =============================================
+   SUB-AGENT POOL (left column — micro-compute)
+   ============================================= */
+.subagent-pool {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+}
+
+.subagent-pool-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.15rem;
+}
+
+.subagent-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.45rem 0.65rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 0.78rem;
+  transition: all 0.2s;
+}
+
+.subagent-row.done   { border-color: var(--success); background: var(--success-light); }
+.subagent-row.active { border-color: var(--primary); background: var(--primary-light); }
+
+.subagent-name { color: var(--text-primary); font-weight: 500; }
+.subagent-right { display: flex; align-items: center; gap: 0.4rem; }
+.subagent-task  { font-size: 0.65rem; color: var(--text-muted); }
+.subagent-rate  { font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-secondary); }
+.subagent-count { font-size: 0.68rem; font-weight: 700; color: var(--success); background: var(--success-light); padding: 0.1rem 0.35rem; border-radius: 99px; }
+
+.subagent-total {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+  border-top: 1px solid var(--border);
+  margin-top: 0.15rem;
+}
+
+/* =============================================
    RETURN TRACKER (left column)
    ============================================= */
 .return-tracker {

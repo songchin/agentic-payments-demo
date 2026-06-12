@@ -102,6 +102,26 @@ const USE_CASE_CONFIGS = {
     defaultHitl: 25,
     defaultStrategy: 'passive'
   },
+  'micro-compute': {
+    id: 'micro-compute',
+    icon: '🧠',
+    title: 'AI Services Marketplace (A2A)',
+    desc: 'Orchestrator AI agent breaks a research task into sub-tasks and dispatches each to specialist sub-agents — Search, Summarize, Classify, Translate, Embed. Each sub-agent charges $0.0001/task via native machine wallets. Pure A2A micropayment stream.',
+    micropaymentMode: 'mcp',
+    subAgents: [
+      { id: 'search-agent',    name: 'SearchAgent',    icon: '🔍', task: 'semantic search',    rate: 0.0001 },
+      { id: 'summarize-agent', name: 'SummarizeAgent', icon: '📝', task: 'text summarization', rate: 0.0001 },
+      { id: 'classify-agent',  name: 'ClassifyAgent',  icon: '🏷️', task: 'classification',    rate: 0.0001 },
+      { id: 'translate-agent', name: 'TranslateAgent', icon: '🌐', task: 'translation',        rate: 0.0001 },
+      { id: 'embed-agent',     name: 'EmbedAgent',     icon: '⚡', task: 'vector embedding',   rate: 0.0001 },
+    ],
+    defaultVendor: 'ai_inference_api',
+    vendors: [{ id: 'ai_inference_api', name: 'AI Compute Marketplace ($0.0001/task)' }],
+    defaultProduct: 'Multi-Agent Research Pipeline',
+    defaultBudget: 0.001,
+    defaultHitl: 0.0009,
+    defaultStrategy: 'passive',
+  },
   cart: {
     id: 'cart',
     icon: '🛒',
@@ -174,6 +194,10 @@ function App() {
   const [cartResults, setCartResults] = useState([]);
   const [cartProgress, setCartProgress] = useState({});
 
+  // Micro-compute sub-agent state
+  const [mcpTasks, setMcpTasks] = useState([]);
+  const [mcpTotal, setMcpTotal] = useState(0);
+
   // Post-purchase return lifecycle state
   const [returnStep,  setReturnStep]  = useState(null); // null | 'initiated' | 'label_fetched' | 'in_transit' | 'refunding' | 'refunded'
   const [returnLabel, setReturnLabel] = useState(null); // { tracking_id, carrier }
@@ -201,6 +225,7 @@ function App() {
     setCartResults([]);
     setCartProgress({});
     setReturnStep(null); setReturnLabel(null); setReturnTx(null); setIsReturning(false);
+    setMcpTasks([]); setMcpTotal(0);
     setProtocolStep('STANDBY');
     setTxPayloadHash('0x0000000000000000000000000000000000000000000000000000000000000000');
     setNegotiationAttemptCount(0);
@@ -322,6 +347,7 @@ function App() {
       setCartResults([]);
       setCartProgress({});
       setReturnStep(null); setReturnLabel(null); setReturnTx(null); setIsReturning(false);
+      setMcpTasks([]); setMcpTotal(0);
 
       const res = await fetch(`${BACKEND_URL}/reset`, { method: 'POST' });
       const data = await res.json();
@@ -330,6 +356,125 @@ function App() {
     } catch (err) {
       console.error(err);
       addLog('Failed to reset ledger.', 'danger');
+    }
+  };
+
+  // ── Micro-Compute A2A Workflow ────────────────────────────────────────────────
+  const DISPATCH_PLAN = [
+    { agentId: 'search-agent',    taskType: 'search',    icon: '🔍', query: 'AI payments market size 2025',        result: 'Found: $47B TAM · 34% YoY growth · Base leads L2 volume' },
+    { agentId: 'search-agent',    taskType: 'search',    icon: '🔍', query: 'Agentic payment protocol landscape',  result: 'Found: x.402, AP4M, NIP-57 · x.402 IETF draft adopted Q3' },
+    { agentId: 'search-agent',    taskType: 'search',    icon: '🔍', query: 'USDC on-chain settlement volumes Q4', result: 'Found: Base TVL $2.1B · USDC daily vol $890M · growing 3×' },
+    { agentId: 'summarize-agent', taskType: 'summarize', icon: '📝', query: 'Synthesise search results 1 + 2',     result: 'Key finding: AI payment infra growing fast. x.402 emerging as dominant standard.' },
+    { agentId: 'summarize-agent', taskType: 'summarize', icon: '📝', query: 'Synthesise USDC volume data',         result: 'Key finding: Base USDC settlement accelerating. Institutional adoption up 2×.' },
+    { agentId: 'classify-agent',  taskType: 'classify',  icon: '🏷️', query: 'Classify report intent + audience',  result: 'Intent: investment-research · Audience: institutional · Confidence: 0.97' },
+    { agentId: 'translate-agent', taskType: 'translate', icon: '🌐', query: 'Translate exec summary → Spanish',   result: 'Resumen: El mercado de pagos IA alcanza $47B con crecimiento del 34% YoY.' },
+    { agentId: 'embed-agent',     taskType: 'embed',     icon: '⚡', query: 'Generate RAG embeddings for report', result: 'Generated 1536-dim vector · FAISS index · 8 chunks persisted' },
+  ];
+
+  const triggerMicroComputeWorkflow = async () => {
+    if (isRunning) return;
+    setIsRunning(true);
+    setCurrentStep(1);
+    setLogs([]); setChatHistory([]); setMcpTasks([]); setMcpTotal(0);
+    setVirtualCard(null);
+    setProtocolStep('HANDSHAKE_INIT');
+    setRoiMoneySaved(0); setRoiTimeSaved('0/8 tasks'); setRoiEfficiency('—');
+    setComplianceStatus('Active Check');
+    setCurrentActivity('Initialising orchestrator agent...');
+
+    const PER_CALL = 0.0001;
+    addLog('🧠 AI Services Marketplace — MCP orchestrator deploying...', 'info');
+    addLog('[A2A] Sub-agent pool: Search ×3 · Summarize ×2 · Classify · Translate · Embed', 'info');
+
+    try {
+      // Step 1: Orchestrator credential
+      addLog('Step 1/4: Orchestrator Credential (MCP coordinator DID)...', 'step');
+      await new Promise(r => setTimeout(r, 600));
+      const credRes  = await fetch(`${BACKEND_URL}/agent/credential`, { method: 'POST' });
+      const credData = credRes.ok ? await credRes.json() : {};
+      const did = credData.did || `did:ap4m:${Array.from({length:40},()=>Math.floor(Math.random()*16).toString(16)).join('')}`;
+      setAgentCredential(did);
+      addLog(`-> Orchestrator DID: ${did.substring(0, 42)}…`, 'success');
+
+      // Step 2: Blanket mandate
+      setCurrentStep(2);
+      setCurrentActivity('Signing blanket micro-compute mandate...');
+      addLog('Step 2/4: Blanket mandate for full sub-agent pool ($0.0010 cap)...', 'step');
+      const mRes  = await fetch(`${BACKEND_URL}/mandate/create`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ max_budget: 0.001, vendor_id: 'ai-marketplace' }),
+      });
+      if (!mRes.ok) throw new Error('Mandate rejected');
+      const mData = await mRes.json();
+      setActiveMandateId(mData.mandate_id);
+      addLog(`-> Mandate: ${mData.mandate_id} · cap $0.0010 USDC`, 'success');
+      if (mData.approve_tx) addLog(`-> approve() confirmed ↗`, 'success', mData.explorer_url);
+
+      // Step 3: Dispatch 8 tasks sequentially
+      setCurrentStep(3);
+      setProtocolStep('CHALLENGE_VERIFIED');
+      addLog('Step 3/4: MCP task dispatch — 8 sub-agent calls × $0.0001...', 'step');
+      setProtocolStep('M2M_TUNNEL_SECURED');
+      let running = 0;
+
+      for (let i = 0; i < DISPATCH_PLAN.length; i++) {
+        const t = DISPATCH_PLAN[i];
+        setCurrentActivity(`Dispatching task ${i+1}/8 → ${t.agentId}…`);
+        addLog(`[${i+1}/8] ${t.icon} → ${t.agentId}: "${t.query}"`, 'info');
+        setChatHistory(prev => [...prev,
+          { sender: 'buyer', message: `[Orchestrator→${t.agentId}] Task ${i+1}/8: ${t.query}` },
+        ]);
+
+        await new Promise(r => setTimeout(r, 650));
+
+        const tRes = await fetch(`${BACKEND_URL}/mcp/task`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mandate_id: mData.mandate_id, agent_id: t.agentId, task_type: t.taskType, query: t.query, rate: PER_CALL }),
+        });
+
+        if (!tRes.ok) {
+          addLog(`-> ${t.agentId} FAILED: ${(await tRes.json()).detail}`, 'danger');
+          continue;
+        }
+
+        const res = await tRes.json();
+        running += PER_CALL;
+        setMcpTotal(running);
+        setBalances(res.balances);
+        setMcpTasks(prev => [...prev, { ...t, status: 'completed', charged: PER_CALL, txHash: res.tx_hash }]);
+
+        addLog(`-> ${t.icon} ${t.agentId}: ${t.result} · $${PER_CALL.toFixed(4)} ↗`, 'success', res.explorer_url);
+        setChatHistory(prev => [...prev,
+          { sender: 'merchant', message: `[${t.agentId}] ${t.result} · charged $${PER_CALL.toFixed(4)} USDC` },
+        ]);
+        setRoiTimeSaved(`${i+1}/8 tasks`);
+        setRoiMoneySaved(running);
+        setRoiEfficiency(`$${PER_CALL.toFixed(4)}/task`);
+      }
+
+      // Step 4: Aggregate
+      setCurrentStep(4);
+      setCurrentActivity('Orchestrator aggregating sub-agent outputs...');
+      addLog('Step 4/4: Orchestrator assembling final research report...', 'step');
+      await new Promise(r => setTimeout(r, 800));
+
+      setProtocolStep('TERMINATED');
+      setComplianceStatus('Fully Compliant');
+      setCurrentActivity('Micro-compute pipeline complete.');
+      setRoiTimeSaved('8/8 tasks');
+
+      addLog(`🎉 PIPELINE COMPLETE! 8 tasks · $${running.toFixed(4)} USDC total · $${PER_CALL.toFixed(4)}/task`, 'success');
+      addLog('[A2A] All sub-agent channels settled. Orchestrator mandate closed.', 'success');
+      setChatHistory(prev => [...prev,
+        { sender: 'buyer', message: `[Orchestrator] All 8 tasks settled. Total: $${running.toFixed(4)} USDC. Research report assembled and indexed.` },
+      ]);
+
+    } catch (err) {
+      console.error(err);
+      addLog(`Micro-compute error: ${err.message}`, 'danger');
+      setProtocolStep('FAILED'); setCurrentStep(-1); setComplianceStatus('Error');
+    } finally {
+      setIsRunning(false);
     }
   };
 
@@ -579,6 +724,7 @@ function App() {
 
   const triggerAgenticWorkflow = async (overrideAttempts = false) => {
     if (USE_CASE_CONFIGS[activeUseCase]?.cartMode) return triggerCartWorkflow();
+    if (USE_CASE_CONFIGS[activeUseCase]?.micropaymentMode === 'mcp') return triggerMicroComputeWorkflow();
     if (isRunning && !overrideAttempts) return;
     setIsRunning(true);
     setCurrentStep(1);
@@ -1077,7 +1223,31 @@ function App() {
               Policy Setup
             </h2>
 
-            {currentConfig.cartMode ? (
+            {currentConfig.micropaymentMode === 'mcp' ? (
+              <div className="subagent-pool">
+                <div className="subagent-pool-label">🧠 Sub-Agent Pool</div>
+                {currentConfig.subAgents.map(agent => {
+                  const done = mcpTasks.filter(t => t.agentId === agent.id);
+                  const active = isRunning && mcpTasks.length > 0 && mcpTasks[mcpTasks.length-1]?.agentId === agent.id;
+                  return (
+                    <div key={agent.id} className={`subagent-row ${done.length > 0 ? 'done' : ''} ${active ? 'active' : ''}`}>
+                      <span className="subagent-name">{agent.icon} {agent.name}</span>
+                      <div className="subagent-right">
+                        <span className="subagent-task">{agent.task}</span>
+                        <span className="subagent-rate">${agent.rate.toFixed(4)}</span>
+                        {done.length > 0 && <span className="subagent-count">×{done.length}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+                {mcpTotal > 0 && (
+                  <div className="subagent-total">
+                    <span>Total spent</span>
+                    <span>${mcpTotal.toFixed(4)} USDC</span>
+                  </div>
+                )}
+              </div>
+            ) : currentConfig.cartMode ? (
               <div className="cart-manifest">
                 <div className="cart-manifest-label">🛒 Cart Items</div>
                 {currentConfig.cartItems.map(item => (
@@ -1250,6 +1420,13 @@ function App() {
               <div className="action-info-box">
                 <h4>🛒 Parallel Negotiations Active</h4>
                 <p>3 vendor nodes negotiating simultaneously under shared ACP token · each capped by its own mandate</p>
+              </div>
+            )}
+
+            {currentStep === 3 && activeUseCase === 'micro-compute' && (
+              <div className="action-info-box">
+                <h4>🧠 MCP Dispatch Active — {mcpTasks.length}/8 tasks</h4>
+                <p>Orchestrator routing sub-tasks to specialist agents · $0.0001/task · total ${mcpTotal.toFixed(4)} USDC</p>
               </div>
             )}
 

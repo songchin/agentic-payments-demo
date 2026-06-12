@@ -127,6 +127,14 @@ const QUOTES = {
   iot_bandwidth:      { name: 'IoT Bandwidth Package (1 GB)',             price:  12.00, min_price:  12.00, rating: 4.6 },
   custom_vendor:      { name: 'Custom API License',                       price: 480.00, min_price: 420.00, rating: 4.2 },
 
+  // MCP sub-agents (micro-compute marketplace)
+  'search-agent':    { name: 'SearchAgent (semantic search)',    price: 0.0001, min_price: 0.0001, rating: 4.9 },
+  'summarize-agent': { name: 'SummarizeAgent (summarization)',   price: 0.0001, min_price: 0.0001, rating: 4.8 },
+  'classify-agent':  { name: 'ClassifyAgent (classification)',   price: 0.0001, min_price: 0.0001, rating: 4.9 },
+  'translate-agent': { name: 'TranslateAgent (translation)',     price: 0.0001, min_price: 0.0001, rating: 4.7 },
+  'embed-agent':     { name: 'EmbedAgent (vector embedding)',    price: 0.0001, min_price: 0.0001, rating: 4.8 },
+  'ai-marketplace':  { name: 'AI Compute Marketplace',           price: 0.0001, min_price: 0.0001, rating: 4.9 },
+
   // Multi-merchant cart (Taco Night)
   taco_protein:       { name: 'Carne Asada (2 lbs)',                       price:  22.00, min_price:  16.00, rating: 4.8 },
   taco_produce:       { name: 'Tortillas + Salsa Kit',                     price:  14.50, min_price:  10.00, rating: 4.7 },
@@ -307,6 +315,55 @@ app.post('/card/generate', (req, res) => {
     limit:        amount_limit,
     vendor_lock:  vendor_id,
   })
+})
+
+// ── MCP micro-compute endpoint ────────────────────────────────────────────────
+
+const TASK_RESULTS = {
+  search:    'Semantic matches found in AI payments corpus · sources indexed',
+  summarize: 'Key insights extracted and compressed to summary block',
+  classify:  'Intent classified: investment-research · Confidence: 0.97',
+  translate: 'Executive summary translated to target language',
+  embed:     '1536-dim vector generated · persisted to FAISS index',
+}
+
+app.post('/mcp/task', async (req, res) => {
+  const { mandate_id, agent_id, task_type, rate } = req.body
+  if (!MANDATES[mandate_id]) return res.status(404).json({ detail: 'Mandate not found' })
+
+  const mandate = MANDATES[mandate_id]
+  if (rate > mandate.max_budget) return res.status(400).json({ detail: 'Rate exceeds mandate cap' })
+
+  if (SIMULATION_MODE) {
+    if (SIM_BALANCES.buyer_agent < rate) return res.status(400).json({ detail: 'Insufficient balance' })
+    SIM_BALANCES.buyer_agent    -= rate
+    SIM_BALANCES.merchant_agent += rate
+    return res.json({
+      status: 'COMPLETED', agent_id,
+      result: TASK_RESULTS[task_type] ?? 'Task completed',
+      charged: rate, tx_hash: null, explorer_url: null, simulation: true,
+      balances: await readBalances(),
+    })
+  }
+
+  // On-chain: fire micro-transfer without waiting for receipt (too slow at $0.0001)
+  try {
+    const mAddr = merchantAddress()
+    if (!mAddr) throw new Error('No merchant address configured')
+    const txHash = await buyerWalletClient.writeContract({
+      address: USDC_ADDRESS, abi: USDC_ABI,
+      functionName: 'transfer', args: [mAddr, toUsdc(rate)],
+    })
+    console.log(`⚡ mcp/task ${agent_id} ${txHash}`)
+    res.json({
+      status: 'COMPLETED', agent_id,
+      result: TASK_RESULTS[task_type] ?? 'Task completed',
+      charged: rate, tx_hash: txHash, explorer_url: txUrl(txHash), simulation: false,
+      balances: await readBalances(),
+    })
+  } catch (err) {
+    res.status(400).json({ detail: err.shortMessage ?? err.message })
+  }
 })
 
 // ── Return lifecycle endpoints ────────────────────────────────────────────────
