@@ -24,7 +24,8 @@ export default function UseCaseSelector({ configs, activeId, onChange, disabled 
   return (
     <div className="ucs-wrapper" ref={wrapRef}>
 
-      {/* ── Dropdown trigger ── */}
+      {/* ── Trigger row (position:relative scoped here so dropdown anchors to trigger, not full wrapper) ── */}
+      <div className="ucs-trigger-row">
       <button
         className={`ucs-trigger ${open ? 'open' : ''} ${disabled ? 'disabled' : ''}`}
         onClick={() => !disabled && setOpen(o => !o)}
@@ -73,6 +74,8 @@ export default function UseCaseSelector({ configs, activeId, onChange, disabled 
           })}
         </div>
       )}
+
+      </div>{/* end ucs-trigger-row */}
 
       {/* ── Info card ── */}
       {active.why && (
