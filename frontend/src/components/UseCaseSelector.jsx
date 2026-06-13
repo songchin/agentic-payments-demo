@@ -9,7 +9,7 @@ const GROUPS = [
 
 export default function UseCaseSelector({ configs, activeId, onChange, disabled }) {
   const [open,     setOpen]     = useState(false)
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(false)
   const wrapRef = useRef(null)
   const active  = configs[activeId] ?? Object.values(configs)[0]
 
@@ -19,7 +19,7 @@ export default function UseCaseSelector({ configs, activeId, onChange, disabled 
     return () => document.removeEventListener('mousedown', close)
   }, [])
 
-  useEffect(() => { setExpanded(true); setOpen(false) }, [activeId])
+  useEffect(() => { setOpen(false) }, [activeId])
 
   return (
     <div className="ucs-wrapper" ref={wrapRef}>
