@@ -96,6 +96,11 @@ export default function UseCaseSelector({ configs, activeId, onChange, disabled 
           {expanded && (
             <div className="ucs-card-body">
               <div className="ucs-section">
+                <div className="ucs-section-label">Real-world example</div>
+                <p className="ucs-text ucs-example">{active.realWorld}</p>
+              </div>
+
+              <div className="ucs-section">
                 <div className="ucs-section-label">Why it matters</div>
                 <p className="ucs-text">{active.why}</p>
               </div>
@@ -113,11 +118,6 @@ export default function UseCaseSelector({ configs, activeId, onChange, disabled 
                   </div>
                 </div>
               )}
-
-              <div className="ucs-section">
-                <div className="ucs-section-label">Real-world example</div>
-                <p className="ucs-text ucs-example">{active.realWorld}</p>
-              </div>
 
               {active.stats && (
                 <div className="ucs-stats">

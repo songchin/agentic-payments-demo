@@ -10,52 +10,80 @@ const USE_CASE_CONFIGS = {
   // ── Consumer ─────────────────────────────────────────────────────────────────
   concert: {
     id: 'concert', icon: '🎟️', title: 'Concert & Event Tickets',
-    tags: ['Consumer', 'Time-sensitive', 'A2A'],
-    desc: 'Fan agent monitors multiple ticket platform nodes simultaneously, auto-buys at first compliant price, and blocks scalper listings via mandate.',
-    why: 'StubHub processes $5B/yr in resale tickets where prices spike 300%+ within seconds of drop. A fan\'s AI agent monitors multiple platform nodes simultaneously, auto-buys at first compliant price, and enforces a face-value-relative cap — no refresh-camping required.',
-    realWorld: 'Coldplay MSG show drops. Fan agent monitors Ticketmaster, StubHub, and SeatGeek nodes in parallel. Face value $85. Mandate: $150 max, aggressive strategy. Grabs first seat under $120 before secondary market spikes. HITL fires if any node quotes above $110 (130% of face).',
+    tags: ['Consumer', 'Multi-Vendor', 'Time-sensitive'],
+    desc: 'Fan agent runs a live quote race across Ticketmaster, StubHub, and SeatGeek nodes. Wins lowest compliant price before scalper bots do — mandate enforces face-value cap.',
+    why: 'StubHub processes $5B/yr in resale tickets where prices spike 300%+ within seconds of drop. A fan\'s AI agent runs a parallel quote race across all platform nodes, auto-buys the lowest compliant price, and enforces a face-value-relative cap — no refresh-camping required.',
+    realWorld: 'Coldplay MSG show drops. Fan agent queries Ticketmaster ($310), StubHub ($285), SeatGeek ($265) in parallel. Face value $189. Market comp avg: $285. Mandate: $350 max. Agent takes SeatGeek at $252 after one counter. HITL fires if any ask exceeds $300.',
     agentFlow: [
-      '🤖 Fan Agent → [x.402 live watch] → 🏪 Ticketmaster / StubHub / SeatGeek',
-      '🏪 Nodes → [real-time price feed] → 🤖 Fan Agent',
-      '🔐 USDC mandate: $150 cap · aggressive strategy',
-      '🤖 Grabs first listing under cap before scalper bots',
-      '💳 Single-use VCC locked to winning node',
-      '👤 HITL gate if resale > 130% face value',
+      '🤖 Fan Agent → [market recon] → face value $189 · comp avg $285',
+      '🤖 Agent → [parallel RFQ] → Ticketmaster · StubHub · SeatGeek',
+      '🏆 QuoteRace: SeatGeek wins at $265 vs $310 high',
+      '🤝 Agent negotiates with winner: $265 → $252',
+      '💳 Single-use VCC locked to SeatGeek node',
+      '👤 HITL gate if resale > 160% face value',
     ],
-    stats: { settlementTime: '< 2s', humanTouchpoints: 1, saving: '~40% vs peak resale' },
+    stats: { settlementTime: '< 3s', humanTouchpoints: 1, saving: '~44% vs peak resale' },
+    multiVendorMode: true,
+    competingVendors: [
+      { id: 'ticketmaster_node', name: 'Ticketmaster',  icon: '🎫' },
+      { id: 'stubhub_node',      name: 'StubHub',       icon: '🎟️' },
+      { id: 'seatgeek_node',     name: 'SeatGeek',      icon: '📍' },
+    ],
+    marketData: {
+      item: 'Coldplay MSG — Floor Section',
+      faceValue: 189,
+      spotAvg: 285,
+      spotRange: [220, 380],
+      source: 'SeatGeek Market · StubHub Resale · Ticketmaster',
+    },
     defaultVendor: 'ticketmaster_node',
     vendors: [
-      { id: 'ticketmaster_node', name: 'Ticketmaster Node (Face: $85.00)' },
-      { id: 'stubhub_node',      name: 'StubHub Reseller Node (Ask: $128.00)' },
-      { id: 'seatgeek_node',     name: 'SeatGeek Marketplace (Ask: $115.00)' },
+      { id: 'ticketmaster_node', name: 'Ticketmaster (Ask: $310)' },
+      { id: 'stubhub_node',      name: 'StubHub (Ask: $285)' },
+      { id: 'seatgeek_node',     name: 'SeatGeek (Ask: $265)' },
     ],
     defaultProduct: 'Coldplay — MSG Show (Floor Section)',
-    defaultBudget: 150, defaultHitl: 110, defaultStrategy: 'aggressive',
+    defaultBudget: 350, defaultHitl: 300, defaultStrategy: 'aggressive',
   },
 
   luxury: {
-    id: 'luxury', icon: '💎', title: 'Luxury Goods Marketplace',
-    tags: ['Consumer', 'Escrow', 'Auth-gated'],
-    desc: 'Collector agent verifies provenance hash before committing. VCC issued as escrow — locked to seller, frozen until authenticated delivery confirmed.',
-    why: '$50B in luxury goods are counterfeited annually. AI buyer agent verifies provenance NFT hashes, seller DID credentials, and condition reports before committing any funds. Escrow VCC only activates on authenticated delivery — eliminating counterfeit risk and 14-day wire settlement delays.',
-    realWorld: 'Collector agent searches Chrono24 and 1stDibs nodes for a Rolex Daytona. Each listing\'s provenance hash and dealer DID score verified before negotiating. VCC issued to winning node but held escrow — released only when courier agent confirms delivery and condition match.',
+    id: 'luxury', icon: '⌚', title: 'Rolex Submariner — Grey Market',
+    tags: ['Consumer', 'Multi-Vendor', 'Escrow', 'HITL'],
+    desc: 'Buyer agent queries 3 grey market dealer nodes, cross-references WatchCharts spot data, and negotiates below ask using market comps as leverage. VCC issued as escrow.',
+    why: 'Grey market watch prices vary 8–15% across dealers for identical references. An AI agent armed with real spot data identifies fair value, negotiates below ask using comp leverage, and settles via escrow VCC — eliminating counterfeit risk and manual wire delays.',
+    realWorld: 'Collector wants a Rolex Submariner 126610LN. MSRP: $9,100. Grey market comp avg: $14,200. Agent queries Bob\'s Watches ($14,800), WatchBox ($14,500), Crown & Caliber ($15,100). Negotiates WatchBox down to $14,250 citing comps. HITL fires above $14,000.',
     agentFlow: [
-      '🤖 Buyer Agent → [browse + provenance verify] → 🏪 Dealer Nodes',
-      '🏪 Nodes → [provenance hash + DID credential] → 🤖 Agent verifies',
-      '🔐 USDC.approve() escrow amount to mandate',
-      '🤖 Bargaining loop — negotiates below ask',
-      '💳 VCC issued (vendor-locked, escrow hold)',
-      '👤 Owner HITL if negotiated price > threshold',
+      '🤖 Agent → [market recon] → MSRP $9,100 · comp avg $14,200 · WatchCharts',
+      '🤖 Agent → [parallel RFQ] → Bob\'s Watches · WatchBox · Crown & Caliber',
+      '🏆 QuoteRace: WatchBox wins at $14,500 vs $15,100 high',
+      '🤝 Agent negotiates: "comp avg $14,200 — offering $14,250"',
+      '💳 Escrow VCC — locked to dealer, held until auth delivery',
+      '👤 HITL gate: $14,000 threshold · CFO approval required',
     ],
-    stats: { settlementTime: 'Escrow hold', humanTouchpoints: 1, saving: '8-15% below ask' },
-    defaultVendor: 'chrono24_node',
+    stats: { settlementTime: 'Escrow hold', humanTouchpoints: 1, saving: '8-12% below opening ask' },
+    multiVendorMode: true,
+    competingVendors: [
+      { id: 'bobs_watches',  name: "Bob's Watches",  icon: '⌚' },
+      { id: 'watchbox',      name: 'WatchBox',        icon: '📦' },
+      { id: 'crown_caliber', name: 'Crown & Caliber', icon: '👑' },
+    ],
+    marketData: {
+      item: 'Rolex Submariner Date Ref. 126610LN — Unworn / Full Set',
+      msrp: 9100,
+      spotAvg: 14200,
+      spotRange: [13500, 15500],
+      papersBoxPremium: 900,
+      conditionGrade: 'Unworn / Full Set',
+      source: 'WatchCharts · Bob\'s Watches · Chrono24',
+    },
+    defaultVendor: 'bobs_watches',
     vendors: [
-      { id: 'chrono24_node',  name: 'Chrono24 Dealer Node (Ask: $9,200)' },
-      { id: 'firstdibs_node', name: '1stDibs Certified Node (Ask: $8,800)' },
-      { id: 'custom_vendor',  name: 'Private Seller Node' },
+      { id: 'bobs_watches',  name: "Bob's Watches (Ask: $14,800)" },
+      { id: 'watchbox',      name: 'WatchBox (Ask: $14,500)' },
+      { id: 'crown_caliber', name: 'Crown & Caliber (Ask: $15,100)' },
     ],
-    defaultProduct: 'Rolex Daytona ref. 116500LN (Stainless)',
-    defaultBudget: 8000, defaultHitl: 7000, defaultStrategy: 'moderate',
+    defaultProduct: 'Rolex Submariner Date Ref. 126610LN (Full Set)',
+    defaultBudget: 15000, defaultHitl: 14000, defaultStrategy: 'moderate',
   },
 
   cart: {
@@ -86,102 +114,150 @@ const USE_CASE_CONFIGS = {
   // ── B2B / Enterprise ─────────────────────────────────────────────────────────
   'supply-chain': {
     id: 'supply-chain', icon: '🏭', title: 'Supply Chain Procurement',
-    tags: ['B2B', 'A2A', 'Cross-border'],
-    desc: 'Manufacturer procurement agent negotiates with competing supplier nodes, auto-settles cheapest compliant bid via USDC mandate.',
+    tags: ['B2B', 'Multi-Vendor', 'Cross-border'],
+    desc: 'Procurement agent runs a competitive quote race across 3 supplier nodes (Taiwan, Korea, Mexico), uses market comp data as leverage, settles lowest compliant bid via USDC mandate.',
     why: 'Global procurement cycles average 42 days and cost 3-5% of contract value in admin overhead. AI agents negotiate 24/7 across time zones, settle instantly via programmable USDC mandates — zero wire transfer delay, full on-chain audit trail.',
-    realWorld: 'Semiconductor manufacturer\'s procurement AI bids across 3 supplier nodes (Taiwan, Korea, Mexico) for PCB components. $450 spend cap mandate, aggressive strategy. On-chain approve() enforces limit. CFO auto-notified if negotiated price > $400.',
+    realWorld: 'Semiconductor manufacturer needs USB-C controller ICs (10,000 units). Market spot: $8,500. Agent queries Supplier Alpha (Taiwan, $8,800), Supplier Beta (Korea, $8,200), Supplier Gamma (Mexico, $9,100). Beta wins at $8,200 → negotiated to $7,950. CFO notified.',
     agentFlow: [
-      '🤖 Procurement Agent → [x.402 RFQ] → 🏪 Supplier A / B / C',
-      '🏪 Nodes → [quotes + min prices] → 🤖 Agent',
+      '🤖 Procurement Agent → [market recon] → IHS Markit · Arrow Electronics comps',
+      '🤖 Agent → [parallel RFQ] → Alpha (Taiwan) · Beta (Korea) · Gamma (Mexico)',
+      '🏆 QuoteRace: Supplier Beta wins at $8,200',
+      '🤝 Agent negotiates: "spot avg $8,500 — offering $7,950"',
       '🔐 USDC.approve() locks mandate cap on-chain',
-      '🤖 10-round bargaining loop → lowest compliant bid wins',
-      '💸 transferFrom() settles USDC on Base',
       '👤 CFO HITL gate if price > threshold',
     ],
     stats: { settlementTime: '< 8s', humanTouchpoints: 1, saving: '12-18% vs initial ask' },
-    defaultVendor: 'supplier_a',
-    vendors: [
-      { id: 'supplier_a', name: 'Supplier Node A — Taiwan (Ask: $490.00)' },
-      { id: 'supplier_b', name: 'Supplier Node B — Korea (Ask: $470.00)' },
-      { id: 'supplier_c', name: 'Supplier Node C — Mexico (Ask: $460.00)' },
+    multiVendorMode: true,
+    competingVendors: [
+      { id: 'supplier_alpha', name: 'Supplier Alpha (Taiwan)', icon: '🏭' },
+      { id: 'supplier_beta',  name: 'Supplier Beta (Korea)',   icon: '⚙️' },
+      { id: 'supplier_gamma', name: 'Supplier Gamma (Mexico)', icon: '🔩' },
     ],
-    defaultProduct: 'PCB Components Batch (10,000 units)',
-    defaultBudget: 450, defaultHitl: 400, defaultStrategy: 'aggressive',
+    marketData: {
+      item: 'USB-C Controller ICs — 10,000 units',
+      spotAvg: 8500,
+      spotRange: [7800, 9200],
+      source: 'IHS Markit · Arrow Electronics · Digi-Key',
+    },
+    defaultVendor: 'supplier_alpha',
+    vendors: [
+      { id: 'supplier_alpha', name: 'Supplier Alpha — Taiwan (Ask: $8,800)' },
+      { id: 'supplier_beta',  name: 'Supplier Beta — Korea (Ask: $8,200)' },
+      { id: 'supplier_gamma', name: 'Supplier Gamma — Mexico (Ask: $9,100)' },
+    ],
+    defaultProduct: 'USB-C Controller ICs (10,000 units)',
+    defaultBudget: 9000, defaultHitl: 8200, defaultStrategy: 'aggressive',
   },
 
   'corporate-travel': {
     id: 'corporate-travel', icon: '✈️', title: 'Corporate Travel Management',
-    tags: ['Corporate', 'B2B', 'Policy-governed'],
-    desc: 'Employee travel agent negotiates with airline and hotel booking nodes within company policy mandate. Manager approval auto-triggers for overages.',
-    why: 'Corporate T&E averages 12% overspend against policy. AI travel agent knows company mandate parameters, negotiates rates directly with airline and hotel nodes, and auto-flags overages before charging — eliminating manual expense reconciliation entirely.',
-    realWorld: 'SF→NYC quarterly review trip. Travel agent queries United and Delta nodes for best fare under $600 policy cap. Negotiates direct vs. connecting. Queries Marriott node for $250/night max. Auto-approves both. Flags upgrade request to manager.',
+    tags: ['Corporate', 'Multi-Vendor', 'Policy-governed'],
+    desc: 'Travel agent runs a quote race across Delta, United, and American airline nodes, picks best fare within policy mandate. Manager approval auto-triggers for overages.',
+    why: 'Corporate T&E averages 12% overspend against policy. AI travel agent knows company mandate parameters, negotiates rates directly with airline nodes, and auto-flags overages before charging — eliminating manual expense reconciliation entirely.',
+    realWorld: 'NYC→London business trip. Policy cap: $5,000. Agent queries Delta ($4,800), United ($5,100), American ($4,600). Market avg: $4,600. American wins. Agent negotiates to $4,420 citing comp data. Manager HITL fires above $4,500 policy threshold.',
     agentFlow: [
-      '🤖 Travel Agent → [x.402 availability query] → ✈️ Airline Nodes',
-      '🤖 Travel Agent → [x.402 rate query] → 🏨 Hotel Nodes',
-      '🔐 Mandate: $600 flight cap + $250/night hotel cap',
-      '🤖 Negotiates best rate within policy mandate',
-      '💳 Separate VCC per vendor, policy-locked',
-      '👤 Manager HITL for upgrades or overages',
+      '🤖 Travel Agent → [market recon] → Kayak · Google Flights · Amex GBT comps',
+      '🤖 Agent → [parallel RFQ] → Delta · United · American',
+      '🏆 QuoteRace: American wins at $4,600',
+      '🤝 Negotiate: "market avg $4,600 — offering $4,420"',
+      '💳 VCC policy-locked to American Airlines node',
+      '👤 Manager HITL for overages above $4,500',
     ],
     stats: { settlementTime: '< 5s', humanTouchpoints: 1, saving: '12% vs avg booking' },
-    defaultVendor: 'airline_node',
-    vendors: [
-      { id: 'airline_node',  name: 'United Airlines Node (Ask: $620.00)' },
-      { id: 'hotel_node',    name: 'Marriott Hotel Node (Ask: $275/night × 2)' },
-      { id: 'custom_vendor', name: 'Custom Travel Node' },
+    multiVendorMode: true,
+    competingVendors: [
+      { id: 'delta_node',    name: 'Delta Air Lines', icon: '✈️' },
+      { id: 'united_node',   name: 'United Airlines', icon: '🛫' },
+      { id: 'american_node', name: 'American Airlines', icon: '🦅' },
     ],
-    defaultProduct: 'SFO→JFK Economy + 2 nights Midtown',
-    defaultBudget: 600, defaultHitl: 550, defaultStrategy: 'moderate',
+    marketData: {
+      item: 'Business Class — NYC to London (JFK→LHR)',
+      spotAvg: 4600,
+      spotRange: [3800, 5500],
+      source: 'Kayak · Google Flights · Amex GBT',
+    },
+    defaultVendor: 'delta_node',
+    vendors: [
+      { id: 'delta_node',    name: 'Delta Air Lines (Ask: $4,800)' },
+      { id: 'united_node',   name: 'United Airlines (Ask: $5,100)' },
+      { id: 'american_node', name: 'American Airlines (Ask: $4,600)' },
+    ],
+    defaultProduct: 'JFK→LHR Business Class (2 travelers)',
+    defaultBudget: 5000, defaultHitl: 4500, defaultStrategy: 'moderate',
   },
 
   healthcare: {
-    id: 'healthcare', icon: '🏥', title: 'Healthcare Claims Processing',
-    tags: ['B2B', 'A2A', 'Compliance'],
-    desc: 'Insurance agent auto-adjudicates claim with hospital billing agent, settles approved amount instantly via VCC. Eliminates 30-day payment cycles.',
-    why: 'US healthcare loses $300B/yr to claims processing friction with an average 30-day payment cycle. AI insurance agent reads the EOB, cross-checks against policy mandate, negotiates any disputed line items directly with the hospital billing agent, and settles same-day.',
-    realWorld: 'Patient\'s insurer AI adjudicates $485 ER claim from Memorial Hospital billing node. Policy covers 80% after deductible. Agent negotiates the 20% co-pay line item. Settles $388 approved amount directly to provider. Patient auto-notified.',
+    id: 'healthcare', icon: '🏥', title: 'Healthcare Drug Pricing',
+    tags: ['B2B', 'Multi-Vendor', 'Compliance'],
+    desc: 'Patient agent runs live price comparison across CVS, Walgreens, and Express Scripts for the same prescription. Fills at lowest price within formulary mandate.',
+    why: 'The same drug costs 2-3x more across pharmacies with zero transparency. An AI patient agent compares real-time prices, applies formulary mandate, and fills at the lowest compliant price — GoodRx-style but fully autonomous, no human searching required.',
+    realWorld: 'Patient needs Humira 40mg biosimilar (30-day supply). GoodRx avg: $1,850. Agent queries CVS ($2,100), Walgreens ($1,950), Express Scripts ($1,750). Express Scripts wins. Agent negotiates to $1,680 citing Mark Cuban Cost Plus comps. Auto-fills prescription.',
     agentFlow: [
-      '🏥 Hospital Billing Agent → [claim EDI submission] → 🤖 Insurance Agent',
-      '🤖 Insurance Agent → [policy rules engine] → adjudication decision',
-      '🔐 Mandate: approved amount cap',
-      '🤖 Negotiates disputed line items',
-      '💳 VCC issued to hospital, locked to claim ID',
-      '👤 HITL if claim triggers exception rule',
+      '🤖 Patient Agent → [market recon] → GoodRx · CMS · Cost Plus comps',
+      '🤖 Agent → [parallel RFQ] → CVS · Walgreens · Express Scripts',
+      '🏆 QuoteRace: Express Scripts wins at $1,750',
+      '🤝 Negotiate: "Cost Plus avg $1,680 — offering $1,680"',
+      '🔐 Mandate: formulary cap + approved drug list',
+      '💳 VCC locked to pharmacy, exact fill amount',
     ],
-    stats: { settlementTime: 'Same-day', humanTouchpoints: 0, saving: 'Eliminates 30-day cycle' },
-    defaultVendor: 'hospital_billing',
+    stats: { settlementTime: 'Same-day', humanTouchpoints: 0, saving: '19% vs avg pharmacy price' },
+    multiVendorMode: true,
+    competingVendors: [
+      { id: 'cvs_pharmacy',    name: 'CVS Pharmacy',     icon: '💊' },
+      { id: 'walgreens',       name: 'Walgreens',         icon: '🏥' },
+      { id: 'express_scripts', name: 'Express Scripts',   icon: '📋' },
+    ],
+    marketData: {
+      item: 'Humira 40mg Biosimilar — 30-day supply',
+      spotAvg: 1850,
+      spotRange: [1200, 2800],
+      source: 'GoodRx · CMS Drug Pricing · Mark Cuban Cost Plus',
+    },
+    defaultVendor: 'cvs_pharmacy',
     vendors: [
-      { id: 'hospital_billing', name: 'Memorial Hospital Billing (Claim: $485.00)' },
-      { id: 'clinic_billing',   name: 'Urgent Care Clinic (Claim: $320.00)' },
-      { id: 'custom_vendor',    name: 'Custom Provider Node' },
+      { id: 'cvs_pharmacy',    name: 'CVS Pharmacy (Ask: $2,100)' },
+      { id: 'walgreens',       name: 'Walgreens (Ask: $1,950)' },
+      { id: 'express_scripts', name: 'Express Scripts (Ask: $1,750)' },
     ],
-    defaultProduct: 'ER Visit — Claim #CLM-2025-8847',
-    defaultBudget: 450, defaultHitl: 400, defaultStrategy: 'moderate',
+    defaultProduct: 'Humira 40mg Biosimilar (30-day supply)',
+    defaultBudget: 2000, defaultHitl: 1800, defaultStrategy: 'moderate',
   },
 
   freight: {
     id: 'freight', icon: '📦', title: 'Freight & Logistics Bidding',
-    tags: ['B2B', 'A2A', 'Reverse-auction'],
-    desc: 'Shipper agent posts load requirements. Carrier agents bid competitively. Agent auto-awards lowest compliant bid and settles via USDC mandate.',
-    why: 'Freight spot market moves $800B/yr. Manual broker calls average 4 hours per load booking. AI shipper agent broadcasts RFQ to carrier network, evaluates bids by price + ETA + reliability score, and auto-awards within seconds — no brokers.',
-    realWorld: 'Electronics manufacturer needs Chicago→Miami LTL shipment. Shipper agent broadcasts to Flexport, Convoy, and Echo Global nodes. Evaluates competing bids on price + transit + carrier rating. Auto-awards Convoy at $1,850 vs $2,200 initial ask.',
+    tags: ['B2B', 'Multi-Vendor', 'Reverse-auction'],
+    desc: 'Shipper agent broadcasts RFQ to FedEx, UPS, and DHL carrier nodes simultaneously. Scores bids by price + transit time, auto-awards lowest compliant carrier via USDC mandate.',
+    why: 'Freight spot market moves $800B/yr. Manual broker calls average 4 hours per load booking. AI shipper agent broadcasts RFQ to carrier network, scores bids on price + ETA + reliability, and auto-awards within seconds — no brokers.',
+    realWorld: 'Electronics manufacturer needs Chicago→LA LTL shipment (500 lbs). Market spot: $1,850. Agent queries FedEx ($2,400), UPS ($2,200), DHL ($2,600). UPS wins. Agent negotiates to $2,050 citing spot data. HITL fires if all bids exceed mandate cap.',
     agentFlow: [
-      '🤖 Shipper Agent → [x.402 RFQ broadcast] → 📦 Carrier Nodes',
-      '📦 Carrier Nodes → [competing bids] → 🤖 Shipper Agent',
-      '🔐 Mandate: max freight budget cap',
-      '🤖 Scores bids: price × ETA × reliability rating',
+      '🤖 Shipper Agent → [market recon] → FreightQuote · DAT · uShip spot data',
+      '🤖 Agent → [parallel RFQ] → FedEx Freight · UPS Freight · DHL Express',
+      '🏆 QuoteRace: UPS wins at $2,200 vs $2,600 high',
+      '🤝 Negotiate: "spot avg $1,850 — offering $2,050"',
       '💸 USDC settles to winning carrier wallet',
       '👤 HITL if all bids exceed mandate cap',
     ],
     stats: { settlementTime: '< 10s', humanTouchpoints: 1, saving: '15-22% vs manual broker' },
-    defaultVendor: 'flexport_node',
-    vendors: [
-      { id: 'flexport_node', name: 'Flexport Carrier Node (Ask: $2,200)' },
-      { id: 'convoy_node',   name: 'Convoy Carrier Node (Ask: $1,950)' },
-      { id: 'echo_node',     name: 'Echo Global Node (Ask: $2,100)' },
+    multiVendorMode: true,
+    competingVendors: [
+      { id: 'fedex_freight', name: 'FedEx Freight',  icon: '🚚' },
+      { id: 'ups_freight',   name: 'UPS Freight',    icon: '📦' },
+      { id: 'dhl_express',   name: 'DHL Express',    icon: '✈️' },
     ],
-    defaultProduct: 'LTL Shipment — Chicago to Miami (800 lbs)',
-    defaultBudget: 1900, defaultHitl: 1700, defaultStrategy: 'aggressive',
+    marketData: {
+      item: 'LTL Shipment — Chicago to Los Angeles (500 lbs)',
+      spotAvg: 1850,
+      spotRange: [1600, 2200],
+      source: 'FreightQuote · DAT Freight · uShip',
+    },
+    defaultVendor: 'fedex_freight',
+    vendors: [
+      { id: 'fedex_freight', name: 'FedEx Freight (Ask: $2,400)' },
+      { id: 'ups_freight',   name: 'UPS Freight (Ask: $2,200)' },
+      { id: 'dhl_express',   name: 'DHL Express (Ask: $2,600)' },
+    ],
+    defaultProduct: 'LTL Shipment — Chicago to Los Angeles (500 lbs)',
+    defaultBudget: 2300, defaultHitl: 2000, defaultStrategy: 'aggressive',
   },
 
   // ── Infrastructure · A2A ──────────────────────────────────────────────────────
@@ -255,7 +331,7 @@ function App() {
   const [hitlThreshold, setHitlThreshold] = useState(400);
 
   // App Execution States
-  const [balances, setBalances] = useState({ buyer_agent: 1000, merchant_agent: 0 });
+  const [balances, setBalances] = useState({ buyer_agent: 5000, merchant_agent: 0 });
   const [currentStep, setCurrentStep] = useState(0); // 0: Idle, 1: Mandate, 2: Quote, 3: Negotiating, 4: Settled, -1: Failed
   const [isRunning, setIsRunning] = useState(false);
   const [showHITL, setShowHITL] = useState(false);
@@ -265,6 +341,7 @@ function App() {
 
   // Virtual Card States
   const [virtualCard, setVirtualCard] = useState(null);
+  const [auditLogCollapsed, setAuditLogCollapsed] = useState(false);
 
   // M2M Protocol Audit States (ITU-T X.402 specs)
   const [protocolStep, setProtocolStep] = useState('STANDBY'); // STANDBY, HANDSHAKE_INIT, CHALLENGE_VERIFIED, M2M_TUNNEL_SECURED, TERMINATED, FAILED
@@ -299,6 +376,9 @@ function App() {
   const [mcpTasks, setMcpTasks] = useState([]);
   const [mcpTotal, setMcpTotal] = useState(0);
 
+  // Multi-vendor quote race state
+  const [vendorQuotes, setVendorQuotes] = useState([]); // [{ id, name, icon, price, status: 'pending'|'quoted'|'winner'|'declined' }]
+
   // Post-purchase return lifecycle state
   const [returnStep,  setReturnStep]  = useState(null); // null | 'initiated' | 'label_fetched' | 'in_transit' | 'refunding' | 'refunded'
   const [returnLabel, setReturnLabel] = useState(null); // { tracking_id, carrier }
@@ -308,6 +388,22 @@ function App() {
   // Auto-scroll refs
   const consoleEndRef = useRef(null);
   const chatEndRef = useRef(null);
+
+  // BroadcastChannel for pop-out audit log
+  const bcRef = useRef(null);
+  useEffect(() => {
+    const bc = new BroadcastChannel('ap-logs');
+    bcRef.current = bc;
+    bc.onmessage = (e) => {
+      if (e.data.type === 'request-sync') {
+        setLogs(current => {
+          bc.postMessage({ type: 'sync', logs: current });
+          return current;
+        });
+      }
+    };
+    return () => bc.close();
+  }, []);
 
   // Sync state values when active use case changes
   useEffect(() => {
@@ -321,12 +417,14 @@ function App() {
     // Clear logs, virtual card and retry prompts on switch
     setCurrentStep(0);
     setLogs([]);
+    bcRef.current?.postMessage({ type: 'clear' });
     setChatHistory([]);
     setVirtualCard(null);
     setCartResults([]);
     setCartProgress({});
     setReturnStep(null); setReturnLabel(null); setReturnTx(null); setIsReturning(false);
     setMcpTasks([]); setMcpTotal(0);
+    setVendorQuotes([]);
     setProtocolStep('STANDBY');
     setTxPayloadHash('0x0000000000000000000000000000000000000000000000000000000000000000');
     setNegotiationAttemptCount(0);
@@ -419,7 +517,9 @@ function App() {
   }, [chatHistory]);
 
   const addLog = (text, type = 'info', explorerUrl = null) => {
-    setLogs((prev) => [...prev, { text, type, time: new Date().toLocaleTimeString(), explorerUrl }]);
+    const entry = { text, type, time: new Date().toLocaleTimeString(), explorerUrl };
+    setLogs((prev) => [...prev, entry]);
+    bcRef.current?.postMessage({ type: 'log', entry });
   };
 
   const resetSimulation = async () => {
@@ -429,6 +529,7 @@ function App() {
       setPendingPayment(null);
       setCurrentStep(0);
       setLogs([]);
+      bcRef.current?.postMessage({ type: 'clear' });
       setChatHistory([]);
       setVirtualCard(null);
       setProtocolStep('STANDBY');
@@ -449,6 +550,7 @@ function App() {
       setCartProgress({});
       setReturnStep(null); setReturnLabel(null); setReturnTx(null); setIsReturning(false);
       setMcpTasks([]); setMcpTotal(0);
+      setVendorQuotes([]);
 
       const res = await fetch(`${BACKEND_URL}/reset`, { method: 'POST' });
       const data = await res.json();
@@ -823,9 +925,200 @@ function App() {
     }
   };
 
+  const triggerMultiVendorWorkflow = async () => {
+    if (isRunning) return;
+    const config = USE_CASE_CONFIGS[activeUseCase];
+    const md = config.marketData;
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    setIsRunning(true); setCurrentStep(1); setVendorQuotes([]);
+    setLogs([]); setChatHistory([]); setVirtualCard(null); setNegotiationAttemptCount(0);
+    setProtocolStep('HANDSHAKE_INIT'); setShowRetryPrompt(false);
+    bcRef.current?.postMessage({ type: 'clear' });
+
+    try {
+      // ── Step 0: Market Recon ─────────────────────────────────────
+      if (md) {
+        setCurrentActivity('Running market intelligence recon...');
+        addLog(`[Market Recon] Querying ${md.source}...`, 'step');
+        await sleep(700);
+        if (md.msrp) addLog(`[Market Recon] MSRP (retail): $${md.msrp.toLocaleString()} · Grey market premium: ${Math.round((md.spotAvg / md.msrp - 1) * 100)}%`, 'info');
+        if (md.faceValue) addLog(`[Market Recon] Face value: $${md.faceValue.toLocaleString()} · Resale premium: ${Math.round((md.spotAvg / md.faceValue - 1) * 100)}%`, 'info');
+        addLog(`[Market Recon] 30-day comp avg: $${md.spotAvg.toLocaleString()} · Range: $${md.spotRange[0].toLocaleString()}–$${md.spotRange[1].toLocaleString()}`, 'info');
+        if (md.papersBoxPremium) addLog(`[Market Recon] Full set w/ papers premium: +$${md.papersBoxPremium.toLocaleString()} vs watch-only`, 'info');
+        addLog(`[Market Recon] Fair value target: ~$${md.spotAvg.toLocaleString()} · Budget cap: $${parseFloat(maxBudget).toLocaleString()}`, 'success');
+        await sleep(400);
+      }
+
+      // ── Step 1: Credential ───────────────────────────────────────
+      setCurrentActivity('Generating agent credential...');
+      addLog(`Deploying ${config.title} Agent...`, 'info');
+      addLog('[AP4M] Initialising agent identity layer...', 'info');
+      await sleep(600);
+      const credRes = await fetch(`${BACKEND_URL}/agent/credential`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_type: 'buyer' }) });
+      if (!credRes.ok) throw new Error('Credential issuance failed');
+      const credData = await credRes.json();
+      setAgentCredential(credData.did);
+      addLog(`Step 1/4: AP4M DID issued — ${credData.did.substring(0, 40)}…`, 'success');
+      addLog(`[AP4M] On-chain credential verified on ${credData.chain || 'base'}.`, 'success');
+      await sleep(400);
+
+      // ── Step 2: Quote Race ───────────────────────────────────────
+      setCurrentStep(2);
+      setCurrentActivity(`Broadcasting RFQ to ${config.competingVendors.length} vendor nodes...`);
+      addLog(`Step 2/4: Quote Race — parallel RFQ to ${config.competingVendors.length} nodes`, 'step');
+      addLog('[x.402] Parallel challenge-response initiated to all vendor nodes.', 'info');
+
+      setVendorQuotes(config.competingVendors.map(v => ({ ...v, price: null, minPrice: null, status: 'pending' })));
+
+      const quoteResults = await Promise.all(
+        config.competingVendors.map(async (vendor, i) => {
+          await sleep(350 + i * 480);
+          const res = await fetch(`${BACKEND_URL}/vendor/quote`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vendor_id: vendor.id, product_name: productName })
+          });
+          if (!res.ok) throw new Error(`Quote failed: ${vendor.name}`);
+          const data = await res.json();
+          setVendorQuotes(prev => prev.map(q => q.id === vendor.id ? { ...q, price: data.price, minPrice: data.min_price, status: 'quoted' } : q));
+          addLog(`[x.402 ← 200 OK] ${vendor.name}: $${data.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 'info');
+          return { ...vendor, price: data.price, minPrice: data.min_price };
+        })
+      );
+
+      await sleep(600);
+      const sorted = [...quoteResults].sort((a, b) => a.price - b.price);
+      const winner = sorted[0];
+      const highAsk = sorted[sorted.length - 1].price;
+      setVendorQuotes(prev => prev.map(q => ({ ...q, status: q.id === winner.id ? 'winner' : 'declined' })));
+      addLog(`[Quote Race] 🏆 Winner: ${winner.name} at $${winner.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} — $${(highAsk - winner.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} below highest ask`, 'success');
+      if (md) {
+        const vsSpot = ((winner.price - md.spotAvg) / md.spotAvg * 100).toFixed(1);
+        addLog(`[Market Intel] Winner ask is ${vsSpot >= 0 ? '+' : ''}${vsSpot}% vs 30-day comp avg ($${md.spotAvg.toLocaleString()})`, parseFloat(vsSpot) > 8 ? 'warn' : 'info');
+      }
+      await sleep(400);
+
+      // ── Mandate for winner ────────────────────────────────────────
+      setCurrentActivity(`Issuing mandate for ${winner.name}...`);
+      addLog(`Requesting permission mandate — vendor: ${winner.id} · cap: $${parseFloat(maxBudget).toLocaleString()}`, 'step');
+      const mandateRes = await fetch(`${BACKEND_URL}/mandate/create`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vendor_id: winner.id, max_budget: parseFloat(maxBudget), agent_did: credData.did })
+      });
+      if (!mandateRes.ok) throw new Error('Mandate creation failed');
+      const mandateData = await mandateRes.json();
+      setActiveMandateId(mandateData.mandate_id);
+      addLog(`[AP4M] Mandate ${mandateData.mandate_id} issued · cap $${parseFloat(maxBudget).toLocaleString()} · vendor ${winner.id}`, 'success');
+      if (mandateData.approve_tx) addLog(`[On-chain] USDC.approve() tx: ${mandateData.approve_tx.slice(0, 20)}…`, 'info');
+      await sleep(400);
+
+      // ── Step 3: Negotiate with winner ─────────────────────────────
+      setCurrentStep(3);
+      setCurrentActivity(`Negotiating with ${winner.name}...`);
+      addLog(`Step 3/4: Negotiating with ${winner.name}`, 'step');
+      if (md) addLog(`[Market Intel] Using comp data as leverage: fair value ~$${md.spotAvg.toLocaleString()}`, 'info');
+
+      let currentAsk = winner.price;
+      const minPrice = winner.minPrice;
+      let agreedPrice = null;
+      let attempt = 0;
+
+      while (attempt < 10 && !agreedPrice) {
+        attempt++;
+        setNegotiationAttemptCount(attempt);
+
+        const budget = parseFloat(maxBudget);
+        let buyerOffer;
+        if (strategy === 'passive') {
+          buyerOffer = currentAsk;
+        } else if (strategy === 'aggressive') {
+          buyerOffer = attempt === 1
+            ? Math.min(budget, md ? md.spotAvg * 0.99 : currentAsk * 0.88)
+            : Math.min(budget, currentAsk * 0.972);
+        } else {
+          buyerOffer = attempt === 1
+            ? Math.min(budget, md ? md.spotAvg * 1.005 : currentAsk * 0.92)
+            : Math.min(budget, currentAsk * 0.986);
+        }
+
+        let buyerMsg = `Offering $${buyerOffer.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (attempt === 1 && md) {
+          if (md.msrp) buyerMsg = `Market data: MSRP $${md.msrp.toLocaleString()}, 30-day comp avg $${md.spotAvg.toLocaleString()}. Offering $${buyerOffer.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} — fair given current market conditions.`;
+          else if (md.faceValue) buyerMsg = `Face value $${md.faceValue.toLocaleString()}, market comp avg $${md.spotAvg.toLocaleString()}. Offering $${buyerOffer.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`;
+          else buyerMsg = `Market comps avg $${md.spotAvg.toLocaleString()} (source: ${md.source}). Offering $${buyerOffer.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`;
+        }
+
+        setChatHistory(prev => [...prev, { sender: 'buyer', message: buyerMsg }]);
+        addLog(`[Attempt ${attempt}/10] Buyer offers: $${buyerOffer.toFixed(2)}`, 'info');
+        await sleep(750);
+
+        if (buyerOffer >= currentAsk || strategy === 'passive') {
+          agreedPrice = currentAsk;
+          setChatHistory(prev => [...prev, { sender: 'vendor', message: `Accepted. Final price: $${agreedPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.` }]);
+          addLog(`[Attempt ${attempt}/10] ${winner.name} accepted: $${agreedPrice.toFixed(2)}`, 'success');
+          break;
+        }
+
+        const dropRate = strategy === 'aggressive' ? 0.024 : 0.014;
+        const merchantCounter = Math.max(minPrice, currentAsk * (1 - dropRate));
+
+        if (merchantCounter <= buyerOffer) {
+          agreedPrice = merchantCounter;
+          setChatHistory(prev => [...prev, { sender: 'vendor', message: `Deal. Best I can do: $${agreedPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.` }]);
+          addLog(`[Attempt ${attempt}/10] ${winner.name} accepted: $${agreedPrice.toFixed(2)}`, 'success');
+          break;
+        }
+
+        currentAsk = merchantCounter;
+        const vendorMsg = attempt === 1
+          ? `Appreciate the offer, but demand is strong for this. Best I can do right now is $${merchantCounter.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`
+          : `Counter: $${merchantCounter.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`;
+        setChatHistory(prev => [...prev, { sender: 'vendor', message: vendorMsg }]);
+        addLog(`[Attempt ${attempt}/10] ${winner.name} counters: $${merchantCounter.toFixed(2)}`, 'warn');
+        await sleep(650);
+      }
+
+      if (!agreedPrice) {
+        agreedPrice = minPrice;
+        addLog(`Negotiation exhausted — accepting floor: $${agreedPrice.toFixed(2)}`, 'warn');
+        setLastMerchantCounter(agreedPrice);
+        setShowRetryPrompt(true);
+        setCurrentActivity('Negotiation stalled. Awaiting supervisor instruction...');
+        setIsRunning(false);
+        return;
+      }
+
+      const savedVsAsk = winner.price - agreedPrice;
+      addLog(`✅ Agreed: $${agreedPrice.toFixed(2)} · Saved $${savedVsAsk.toFixed(2)} vs opening ask (${((savedVsAsk / winner.price) * 100).toFixed(1)}%)`, 'success');
+      setActiveQuote({ price: winner.price });
+      setRoiMoneySaved(savedVsAsk);
+      setComplianceStatus('Compliant');
+
+      // ── HITL check ───────────────────────────────────────────────
+      if (agreedPrice > parseFloat(hitlThreshold)) {
+        addLog(`⚠️ HITL: $${agreedPrice.toFixed(2)} exceeds threshold $${parseFloat(hitlThreshold).toFixed(2)}. Pausing for supervisor.`, 'warn');
+        setComplianceStatus('Suspended (Pending Approval)');
+        setCurrentActivity('Awaiting supervisor signature...');
+        setPendingPayment({ mandate_id: mandateData.mandate_id, amount: agreedPrice, merchant_id: winner.id, original_price: winner.price, savings: savedVsAsk });
+        setVirtualCard({ card_number: `4111 1111 1111 ${Math.floor(1000 + Math.random() * 9000)}`, cvv: '***', expiry: 'MM/YY', card_holder: 'Autonome Buyer Agent', status: 'PENDING AUTHORIZATION', limit: agreedPrice, vendor_lock: winner.id });
+        setShowHITL(true);
+        return;
+      }
+
+      // ── Step 4: Settle ───────────────────────────────────────────
+      await generateCardAndSettle(mandateData.mandate_id, agreedPrice, winner.id, winner.price);
+
+    } catch (err) {
+      console.error(err);
+      addLog(`Execution error: ${err.message}`, 'danger');
+      setProtocolStep('FAILED'); setCurrentStep(-1); setComplianceStatus('Error'); setIsRunning(false);
+    }
+  };
+
   const triggerAgenticWorkflow = async (overrideAttempts = false) => {
     if (USE_CASE_CONFIGS[activeUseCase]?.cartMode) return triggerCartWorkflow();
     if (USE_CASE_CONFIGS[activeUseCase]?.micropaymentMode === 'mcp') return triggerMicroComputeWorkflow();
+    if (USE_CASE_CONFIGS[activeUseCase]?.multiVendorMode) return triggerMultiVendorWorkflow();
     if (isRunning && !overrideAttempts) return;
     setIsRunning(true);
     setCurrentStep(1);
@@ -1254,7 +1547,7 @@ function App() {
       {/* ── Header ── */}
       <header className="app-header">
         <div className="brand-section">
-          <h1>Agentic<span> Payments</span></h1>
+          <h1>Qolo <span>Agentic Payments</span></h1>
           <p>AP4M · x.402 · Cryptographic Policy · VCC Cockpit</p>
         </div>
         <div className="header-right">
@@ -1542,30 +1835,42 @@ function App() {
             )}
           </div>
 
-          {/* Audit Logs */}
-          <div className="glass-card feed-pane" aria-label="Audit logs">
-            <div className="panel-header">
-              <span>⚙️ Audit Logs</span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                {logs.length > 0 && <span className="log-count">{logs.length}</span>}
-                <span style={{ fontSize: '0.67rem', color: '#64748b' }}>FastAPI · Visa APIs</span>
-              </div>
-            </div>
-            <div className="console-box" role="log">
-              {logs.length === 0 && (
-                <div className="console-line info">&gt; System initialised. Awaiting agent deployment…</div>
-              )}
-              {logs.map((log, idx) => (
-                <div key={idx} className={`console-line ${log.type}`}>
-                  <span className="log-time">[{log.time}]</span> &gt; {log.text}
-                  {log.explorerUrl && (
-                    <a href={log.explorerUrl} target="_blank" rel="noopener noreferrer" className="tx-link"> ↗ Basescan</a>
+          {/* Quote Race Panel — multi-vendor mode */}
+          {currentConfig.multiVendorMode && vendorQuotes.length > 0 && (
+            <div className="glass-card quote-race-panel">
+              <div className="panel-header">
+                <span>⚡ Live Quote Race</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <span className="proto-badge">Multi-Vendor RFQ</span>
+                  {currentConfig.marketData && (
+                    <span style={{ fontSize: '0.62rem', color: '#64748b' }}>
+                      comp avg ${currentConfig.marketData.spotAvg.toLocaleString()}
+                    </span>
                   )}
                 </div>
-              ))}
-              <div ref={consoleEndRef} />
+              </div>
+              <div className="quote-race-rows">
+                {vendorQuotes.map((q, i) => (
+                  <div key={q.id} className={`quote-row quote-row-${q.status}`}>
+                    <span className="quote-rank">
+                      {q.status === 'winner' ? '🏆' : q.status === 'declined' ? `#${i + 1}` : '…'}
+                    </span>
+                    <span className="quote-vendor-name">{q.icon} {q.name}</span>
+                    <span className="quote-price-val">
+                      {q.status === 'pending' ? (
+                        <span className="quote-pending-dots"><span>·</span><span>·</span><span>·</span></span>
+                      ) : (
+                        `$${q.price?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                      )}
+                    </span>
+                    <span className={`quote-status-badge quote-badge-${q.status}`}>
+                      {q.status === 'pending' ? 'waiting' : q.status === 'quoted' ? 'received' : q.status === 'winner' ? 'selected' : 'declined'}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Bargaining Dialogue / Cart Results */}
           <div className="glass-card feed-pane" aria-label="Bargaining dialogue">
@@ -1601,29 +1906,84 @@ function App() {
                   </div>
                 </div>
               </>
-            ) : (
-              <>
-                <div className="panel-header">
-                  <span>💬 Bargaining Dialogue</span>
-                  <span style={{ fontSize: '0.67rem', color: '#64748b' }}>Secure x.402 Tunnel</span>
-                </div>
-                <div className="chat-box" role="log">
-                  {chatHistory.length === 0 && (
-                    <div className="chat-placeholder">
-                      Channel offline. Deploy agent to watch negotiation in real-time.
+            ) : (() => {
+              const isMCP  = currentConfig.micropaymentMode === 'mcp'
+              const is402  = activeUseCase === 'micropayment'
+              const dlg = isMCP
+                ? { icon: '🧠', title: 'MCP Dispatch Tunnel',      protocol: 'MCP Tool-Call',  rail: 'sub-penny USDC · Base Sepolia',        buyerLabel: '🧠 Orchestrator',   vendorLabel: '🔧 Sub-Agent'       }
+                : is402
+                ? { icon: '⚡', title: 'x.402 Pay-per-Call',        protocol: 'x.402 HTTP',     rail: 'USDC on Base · per-call settlement',   buyerLabel: '🤖 Client Agent',   vendorLabel: '🌐 API Server'      }
+                : { icon: '🤝', title: 'AP4M Negotiation Channel',   protocol: 'AP4M + x.402',   rail: 'mandate-bound · challenge-response',   buyerLabel: '🤖 Buyer Agent',    vendorLabel: `🏪 Vendor (${vendorId})` }
+              const placeholder = isMCP
+                ? 'Orchestrator idle. Deploy to dispatch sub-agent tasks.'
+                : is402
+                ? 'x.402 channel offline. Deploy agent to begin pay-per-call session.'
+                : 'Channel offline. Deploy agent to watch negotiation in real-time.'
+              return (
+                <>
+                  <div className="panel-header">
+                    <span className="panel-header-title">
+                      {dlg.icon} {dlg.title}
+                      {isRunning && <span className="channel-live-dot" />}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <span className="proto-badge">{dlg.protocol}</span>
+                      <span style={{ fontSize: '0.62rem', color: '#64748b' }}>{dlg.rail}</span>
                     </div>
-                  )}
-                  {chatHistory.map((chat, idx) => (
-                    <div key={idx} className={`chat-bubble ${chat.sender}`}>
-                      <div className="bubble-sender">
-                        {chat.sender === 'buyer' ? '🤖 Buyer Agent' : `🏪 Vendor (${vendorId})`}
+                  </div>
+                  <div className="chat-box" role="log">
+                    {chatHistory.length === 0 && (
+                      <div className="chat-placeholder">{placeholder}</div>
+                    )}
+                    {chatHistory.map((chat, idx) => (
+                      <div key={idx} className={`chat-bubble ${chat.sender}`}>
+                        <div className="bubble-sender">
+                          {chat.sender === 'buyer' ? dlg.buyerLabel : dlg.vendorLabel}
+                        </div>
+                        <div>{chat.message}</div>
                       </div>
-                      <div>{chat.message}</div>
-                    </div>
-                  ))}
-                  <div ref={chatEndRef} />
-                </div>
-              </>
+                    ))}
+                    <div ref={chatEndRef} />
+                  </div>
+                </>
+              )
+            })()}
+          </div>
+
+          {/* Audit Logs */}
+          <div className={`glass-card feed-pane ${auditLogCollapsed ? 'feed-pane-collapsed' : ''}`} aria-label="Audit logs">
+            <div className="panel-header" style={{ marginBottom: auditLogCollapsed ? 0 : undefined }}>
+              <span>⚙️ Audit Logs</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                {logs.length > 0 && <span className="log-count">{logs.length}</span>}
+                <span style={{ fontSize: '0.67rem', color: '#64748b' }}>AP4M · Visa APIs</span>
+                <button
+                  title="Pop out audit log"
+                  style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '6px', color: 'var(--text-muted)', fontSize: '0.65rem', cursor: 'pointer', padding: '0.1rem 0.4rem', lineHeight: 1.4, fontFamily: 'inherit' }}
+                  onClick={() => window.open('/log-viewer.html', 'ap-audit-log', 'width=600,height=750,menubar=no,toolbar=no,location=no')}
+                >↗ Pop out</button>
+                <button
+                  title={auditLogCollapsed ? 'Expand audit log' : 'Collapse audit log'}
+                  style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '6px', color: 'var(--text-muted)', fontSize: '0.72rem', cursor: 'pointer', padding: '0.1rem 0.4rem', lineHeight: 1.4, fontFamily: 'inherit', fontWeight: 700 }}
+                  onClick={() => setAuditLogCollapsed(c => !c)}
+                >{auditLogCollapsed ? '▸' : '▾'}</button>
+              </div>
+            </div>
+            {!auditLogCollapsed && (
+              <div className="console-box" role="log">
+                {logs.length === 0 && (
+                  <div className="console-line info">&gt; System initialised. Awaiting agent deployment…</div>
+                )}
+                {logs.map((log, idx) => (
+                  <div key={idx} className={`console-line ${log.type}`}>
+                    <span className="log-time">[{log.time}]</span> &gt; {log.text}
+                    {log.explorerUrl && (
+                      <a href={log.explorerUrl} target="_blank" rel="noopener noreferrer" className="tx-link"> ↗ Basescan</a>
+                    )}
+                  </div>
+                ))}
+                <div ref={consoleEndRef} />
+              </div>
             )}
           </div>
         </main>
@@ -1669,7 +2029,7 @@ function App() {
           ) : (
           <div className="virtual-card-panel">
             <div className="vcc-header">
-              <span>Virtual Debit Card</span>
+              <span>Qolo Agentic Card</span>
               {virtualCard && (
                 <span className={`card-shield-badge ${
                   virtualCard.status === 'ACTIVE'    ? 'active' :
@@ -1681,7 +2041,7 @@ function App() {
 
             <div className={`card-graphic ${!virtualCard ? 'inactive' : virtualCard.status.includes('FROZEN') || virtualCard.status === 'REFUNDED' ? 'used' : ''}`}>
               <div className="card-header-row">
-                <span className="card-brand">VISA Agentic Pay</span>
+                <span className="card-brand">Qolo Agentic Card</span>
                 {!virtualCard && <span className="card-shield-badge frozen">Offline</span>}
               </div>
               <div className="card-chip" />

@@ -69,7 +69,7 @@ if (SIMULATION_MODE) {
 
 const MANDATES = {}
 const RETURNS  = {}
-let SIM_BALANCES = { buyer_agent: 1000.00, merchant_agent: 0.00 }
+let SIM_BALANCES = { buyer_agent: 5000.00, merchant_agent: 0.00 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -127,10 +127,10 @@ const QUOTES = {
   iot_bandwidth:      { name: 'IoT Bandwidth Package (1 GB)',             price:  12.00, min_price:  12.00, rating: 4.6 },
   custom_vendor:      { name: 'Custom API License',                       price: 480.00, min_price: 420.00, rating: 4.2 },
 
-  // Concert & Event Tickets
-  ticketmaster_node: { name: 'Coldplay MSG — Ticketmaster (Face: $85)',    price: 115.00, min_price:  85.00, rating: 4.5 },
-  stubhub_node:      { name: 'Coldplay MSG — StubHub Reseller (Ask: $128)',  price: 128.00, min_price: 105.00, rating: 4.3 },
-  seatgeek_node:     { name: 'Coldplay MSG — SeatGeek (Ask: $115)',          price: 115.00, min_price:  95.00, rating: 4.4 },
+  // Concert & Event Tickets (multi-vendor quote race)
+  ticketmaster_node: { name: 'Coldplay MSG — Ticketmaster',                  price: 310.00, min_price: 260.00, rating: 4.5 },
+  stubhub_node:      { name: 'Coldplay MSG — StubHub',                       price: 285.00, min_price: 240.00, rating: 4.3 },
+  seatgeek_node:     { name: 'Coldplay MSG — SeatGeek',                      price: 265.00, min_price: 220.00, rating: 4.4 },
 
   // Luxury Goods Marketplace
   chrono24_node:     { name: 'Rolex Daytona 116500LN — Chrono24',           price: 9200.00, min_price: 8200.00, rating: 4.9 },
@@ -166,6 +166,31 @@ const QUOTES = {
   taco_protein:       { name: 'Carne Asada (2 lbs)',                       price:  22.00, min_price:  16.00, rating: 4.8 },
   taco_produce:       { name: 'Tortillas + Salsa Kit',                     price:  14.50, min_price:  10.00, rating: 4.7 },
   taco_dairy:         { name: 'Cheese + Sour Cream Bundle',                price:  11.50, min_price:   8.50, rating: 4.6 },
+
+  // Rolex grey market — multi-vendor (luxury)
+  bobs_watches:       { name: "Rolex Sub 126610LN — Bob's Watches",        price: 14800.00, min_price: 13800.00, rating: 4.8 },
+  watchbox:           { name: 'Rolex Sub 126610LN — WatchBox',             price: 14500.00, min_price: 13600.00, rating: 4.9 },
+  crown_caliber:      { name: 'Rolex Sub 126610LN — Crown & Caliber',      price: 15100.00, min_price: 14000.00, rating: 4.7 },
+
+  // Supply chain — multi-vendor (new vendor IDs)
+  supplier_alpha:     { name: 'USB-C ICs — Supplier Alpha (Taiwan)',        price:  8800.00, min_price:  7800.00, rating: 4.7 },
+  supplier_beta:      { name: 'USB-C ICs — Supplier Beta (Korea)',          price:  8200.00, min_price:  7400.00, rating: 4.8 },
+  supplier_gamma:     { name: 'USB-C ICs — Supplier Gamma (Mexico)',        price:  9100.00, min_price:  8000.00, rating: 4.6 },
+
+  // Corporate travel — airline multi-vendor
+  delta_node:         { name: 'JFK→LHR Business — Delta Air Lines',        price:  4800.00, min_price:  4200.00, rating: 4.7 },
+  united_node:        { name: 'JFK→LHR Business — United Airlines',        price:  5100.00, min_price:  4400.00, rating: 4.5 },
+  american_node:      { name: 'JFK→LHR Business — American Airlines',      price:  4600.00, min_price:  4000.00, rating: 4.6 },
+
+  // Healthcare pharmacy — multi-vendor
+  cvs_pharmacy:       { name: 'Humira 40mg Biosimilar — CVS Pharmacy',     price:  2100.00, min_price:  1800.00, rating: 4.5 },
+  walgreens:          { name: 'Humira 40mg Biosimilar — Walgreens',         price:  1950.00, min_price:  1650.00, rating: 4.6 },
+  express_scripts:    { name: 'Humira 40mg Biosimilar — Express Scripts',   price:  1750.00, min_price:  1500.00, rating: 4.8 },
+
+  // Freight — multi-vendor (new carrier IDs)
+  fedex_freight:      { name: 'CHI→LAX LTL — FedEx Freight',               price:  2400.00, min_price:  2100.00, rating: 4.7 },
+  ups_freight:        { name: 'CHI→LAX LTL — UPS Freight',                 price:  2200.00, min_price:  1950.00, rating: 4.8 },
+  dhl_express:        { name: 'CHI→LAX LTL — DHL Express',                 price:  2600.00, min_price:  2300.00, rating: 4.6 },
 }
 
 // ── Express app ───────────────────────────────────────────────────────────────
@@ -461,7 +486,7 @@ app.post('/return/refund', async (req, res) => {
 app.post('/reset', async (_req, res) => {
   Object.keys(MANDATES).forEach(k => delete MANDATES[k])
   Object.keys(RETURNS).forEach(k => delete RETURNS[k])
-  if (SIMULATION_MODE) SIM_BALANCES = { buyer_agent: 1000.00, merchant_agent: 0.00 }
+  if (SIMULATION_MODE) SIM_BALANCES = { buyer_agent: 5000.00, merchant_agent: 0.00 }
   res.json({ status: 'reset', balances: await readBalances() })
 })
 

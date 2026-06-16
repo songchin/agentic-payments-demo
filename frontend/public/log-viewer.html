@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audit Log — Qolo Agentic Payments</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:            #0f172a;
+      --bg-secondary:  #1e293b;
+      --bg-subtle:     #263348;
+      --border:        rgba(255,255,255,0.08);
+      --text-primary:  #f1f5f9;
+      --text-secondary:#94a3b8;
+      --text-muted:    #64748b;
+      --primary:       #6366f1;
+      --success:       #22c55e;
+      --warn:          #f59e0b;
+      --danger:        #ef4444;
+      --info:          #38bdf8;
+      --step:          #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.7rem 1rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-secondary);
+      flex-shrink: 0;
+      gap: 0.75rem;
+    }
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .brand { color: var(--primary); }
+    .live-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      flex-shrink: 0;
+      animation: livePulse 1.4s ease-out infinite;
+    }
+    .live-dot.idle { background: var(--text-muted); animation: none; }
+    @keyframes livePulse {
+      0%   { box-shadow: 0 0 0 0 rgba(34,197,94,0.6); }
+      70%  { box-shadow: 0 0 0 6px rgba(34,197,94,0); }
+      100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+    }
+    .controls { display: flex; align-items: center; gap: 0.5rem; }
+    .count {
+      font-size: 0.65rem;
+      font-weight: 700;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 99px;
+      padding: 0.1rem 0.45rem;
+      min-width: 22px;
+      text-align: center;
+    }
+    .btn {
+      padding: 0.22rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      transition: all 0.15s;
+    }
+    .btn:hover { border-color: rgba(255,255,255,0.2); color: var(--text-primary); }
+    .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+    #log-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.65rem 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.71rem;
+      line-height: 1.65;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.1) transparent;
+    }
+    #log-container::-webkit-scrollbar { width: 5px; }
+    #log-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 99px; }
+
+    .log-line { display: flex; gap: 0.55rem; padding: 0.06rem 0; }
+    .log-time { color: var(--text-muted); flex-shrink: 0; }
+    .log-body { color: var(--text-secondary); word-break: break-word; }
+
+    .log-line.success .log-body { color: var(--success); }
+    .log-line.warn    .log-body { color: var(--warn); }
+    .log-line.danger  .log-body { color: var(--danger); }
+    .log-line.info    .log-body { color: var(--info); }
+    .log-line.step    .log-body { color: var(--step); font-weight: 700; }
+
+    .tx-link {
+      color: #34d399;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(52,211,153,0.4);
+      margin-left: 0.4rem;
+    }
+    .tx-link:hover { border-color: #34d399; }
+
+    .empty {
+      color: var(--text-muted);
+      font-size: 0.73rem;
+      padding: 1rem 0;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.35rem 1rem;
+      border-top: 1px solid var(--border);
+      background: var(--bg-secondary);
+      font-size: 0.6rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    #scroll-btn {
+      position: fixed;
+      bottom: 2.5rem;
+      right: 1rem;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 99px;
+      padding: 0.3rem 0.75rem;
+      font-size: 0.65rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+    #scroll-btn.visible { opacity: 1; pointer-events: all; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <span class="live-dot idle" id="live-dot"></span>
+      ⚙️ Audit Log —&nbsp;<span class="brand">Qolo Agentic Payments</span>
+    </div>
+    <div class="controls">
+      <span class="count" id="count">0</span>
+      <button class="btn" onclick="scrollBottom()">↓ Bottom</button>
+      <button class="btn danger" onclick="clearLogs()">Clear</button>
+    </div>
+  </header>
+
+  <div id="log-container">
+    <div class="empty" id="empty-msg">&gt; Connecting to main window…</div>
+  </div>
+
+  <button id="scroll-btn" onclick="scrollBottom()">↓ Jump to latest</button>
+
+  <footer>
+    <span>BroadcastChannel · ap-logs · live sync</span>
+    <span id="last-evt">No events</span>
+  </footer>
+
+  <script>
+    const container  = document.getElementById('log-container')
+    const countEl    = document.getElementById('count')
+    const emptyEl    = document.getElementById('empty-msg')
+    const lastEvtEl  = document.getElementById('last-evt')
+    const liveDot    = document.getElementById('live-dot')
+    const scrollBtn  = document.getElementById('scroll-btn')
+    let count = 0
+    let autoScroll = true
+
+    container.addEventListener('scroll', () => {
+      const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 40
+      autoScroll = atBottom
+      scrollBtn.classList.toggle('visible', !atBottom && count > 0)
+    })
+
+    function scrollBottom() {
+      container.scrollTop = container.scrollHeight
+      autoScroll = true
+      scrollBtn.classList.remove('visible')
+    }
+
+    function setLive(active) {
+      liveDot.classList.toggle('idle', !active)
+    }
+
+    function appendLog(entry) {
+      if (emptyEl && emptyEl.parentNode) emptyEl.remove()
+      const line = document.createElement('div')
+      line.className = `log-line ${entry.type || 'info'}`
+      const txLink = entry.explorerUrl
+        ? `<a href="${entry.explorerUrl}" target="_blank" rel="noopener noreferrer" class="tx-link">↗ Basescan</a>`
+        : ''
+      line.innerHTML = `<span class="log-time">[${entry.time}]</span><span class="log-body">&gt; ${escHtml(entry.text)}${txLink}</span>`
+      container.appendChild(line)
+      count++
+      countEl.textContent = count
+      lastEvtEl.textContent = new Date().toLocaleTimeString()
+      setLive(true)
+      if (autoScroll) container.scrollTop = container.scrollHeight
+    }
+
+    function clearLogs() {
+      container.innerHTML = ''
+      count = 0
+      countEl.textContent = '0'
+      setLive(false)
+    }
+
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+    }
+
+    const bc = new BroadcastChannel('ap-logs')
+
+    bc.onmessage = (e) => {
+      const { type, entry, logs } = e.data
+      if      (type === 'log')   appendLog(entry)
+      else if (type === 'sync')  { clearLogs(); logs.forEach(appendLog) }
+      else if (type === 'clear') clearLogs()
+    }
+
+    // Request current state from main window
+    bc.postMessage({ type: 'request-sync' })
+
+    // Timeout fallback if main window doesn't respond
+    setTimeout(() => {
+      if (count === 0 && emptyEl && emptyEl.parentNode) {
+        emptyEl.textContent = '> No events yet. Deploy an agent in the main window.'
+      }
+    }, 1500)
+  </script>
+</body>
+</html>

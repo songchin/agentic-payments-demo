@@ -283,6 +283,12 @@
 
 .feed-pane .panel-header { margin-bottom: 0.5rem; flex-shrink: 0; }
 
+.feed-pane-collapsed {
+  flex: 0 0 auto;
+  min-height: 0;
+  padding-bottom: 0.65rem;
+}
+
 .feed-pane .console-box {
   flex: 1;
   height: auto;
@@ -742,6 +748,156 @@
   font-size: 0.6rem;
   font-weight: 700;
 }
+
+/* Dynamic dialogue header */
+.panel-header-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.channel-live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 0 rgba(34,197,94,0.6);
+  animation: livePulse 1.4s ease-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes livePulse {
+  0%   { box-shadow: 0 0 0 0 rgba(34,197,94,0.6); }
+  70%  { box-shadow: 0 0 0 6px rgba(34,197,94,0); }
+  100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+}
+
+.proto-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  background: rgba(99,102,241,0.12);
+  border: 1px solid rgba(99,102,241,0.3);
+  border-radius: 99px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--primary);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* =============================================
+   QUOTE RACE PANEL
+   ============================================= */
+.quote-race-panel {
+  flex-shrink: 0;
+  padding: 0.65rem 0.9rem 0.75rem;
+}
+
+.quote-race-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.1rem;
+}
+
+.quote-row {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr auto auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  transition: all 0.3s ease;
+  font-size: 0.78rem;
+}
+
+.quote-row-pending {
+  opacity: 0.55;
+}
+
+.quote-row-quoted {
+  border-color: rgba(99,102,241,0.25);
+  background: rgba(99,102,241,0.05);
+}
+
+.quote-row-winner {
+  border-color: rgba(34,197,94,0.4);
+  background: rgba(34,197,94,0.07);
+  box-shadow: 0 0 0 1px rgba(34,197,94,0.2);
+}
+
+.quote-row-declined {
+  opacity: 0.42;
+  filter: grayscale(0.4);
+}
+
+.quote-rank {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.quote-vendor-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quote-row-winner .quote-vendor-name { color: #22c55e; }
+.quote-row-declined .quote-vendor-name { color: var(--text-muted); }
+
+.quote-price-val {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.quote-row-winner .quote-price-val { color: #22c55e; }
+.quote-row-declined .quote-price-val { color: var(--text-muted); }
+
+.quote-pending-dots {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--text-muted);
+  animation: dotBlink 1.2s ease-in-out infinite;
+}
+
+@keyframes dotBlink {
+  0%, 100% { opacity: 0.3; }
+  50%       { opacity: 1; }
+}
+
+.quote-status-badge {
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.12rem 0.4rem;
+  border-radius: 99px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.quote-badge-pending  { background: rgba(100,116,139,0.15); color: var(--text-muted); }
+.quote-badge-quoted   { background: rgba(99,102,241,0.15);  color: var(--primary); }
+.quote-badge-winner   { background: rgba(34,197,94,0.18);   color: #22c55e; }
+.quote-badge-declined { background: rgba(239,68,68,0.1);    color: #ef4444; }
 
 /* =============================================
    CONSOLE / AUDIT LOGS
